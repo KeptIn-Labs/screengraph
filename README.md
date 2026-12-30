@@ -4,7 +4,9 @@ Screen-flow docs your coding agent maintains.
 
 screengraph is a declarative, git-versioned format for documenting the screen flows of an app: screenshots are nodes, transitions between them are edges. A coding agent keeps the files up to date, a person reads the result.
 
-> **Status:** v0 is in development. The format, its JSON Schemas, an example and the commands `validate`, `lint` and `impact` are here; the viewer is not yet.
+![The viewer showing the whole graph of the example app](assets/viewer.png)
+
+> **Status:** v0 is in development. The format, its JSON Schemas, an example, the command-line tool and the viewer are here; a template of a graph repository is not yet.
 
 ## File layout
 
@@ -84,6 +86,37 @@ The line is left out when the field is not in the file. The field is `-` when th
 | `node-without-state` | `lint` | warning | A screen, dialog or system node has no state. |
 | `state-without-image` | `lint` | warning | A state of such a node has neither an image nor a variant. |
 | `unreferenced-image` | `lint` | warning | No state or variant references a file in `images/`. |
+| `lfs-pointer` | `build` | warning | An image is still a Git LFS pointer. |
+
+### Build the viewer
+
+`build` turns the graph into a static website: one map of all nodes with their screenshots, and a panel with the details of the selected node.
+
+```bash
+npx screengraph build
+```
+
+```text
+build: OK (8 nodes, 15 edges) -> dist/index.html
+```
+
+| Option | Meaning |
+|---|---|
+| `--dir <path>` | Root of the graph repository. Default: the current directory. |
+| `--out <path>` | Output directory. Default: `dist` in the current directory. Files of an earlier build are overwritten, not deleted. |
+| `--strict` | Fail instead of building an incomplete map. Meant for CI. |
+
+The output needs no server and makes no network request: open `index.html` from disk, or copy the directory to any static hosting.
+
+`build` runs `validate` first and stops there when that finds errors. Then it reports what the map cannot show: an edge that leads to no node is left out (`dangling-exit`, `alias-in-exit`), and a state without a usable image is drawn as "No screenshot" (`state-without-image`, `node-without-state`, `missing-image-file`, `lfs-pointer`). These are warnings. With `--strict` they are errors, nothing is written and the exit code is `1`. A node with the status `draft` may lack images under `--strict` too, but the images it references must exist.
+
+`build` does not run the other checks of `lint`.
+
+#### Link to a node
+
+Selecting a node puts it in the address. `index.html#node=<id>` opens the map with that node selected; an alias works in place of the id.
+
+![The viewer with the detail panel of a node open](assets/viewer-panel.png)
 
 ### Impact of a change
 
@@ -112,4 +145,4 @@ The exit code is `0` in both cases. It is `1` when `validate` finds errors, whic
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The viewer includes [elkjs](https://github.com/kieler/elkjs), which is under the [Eclipse Public License 2.0](https://www.eclipse.org/legal/epl-2.0/).

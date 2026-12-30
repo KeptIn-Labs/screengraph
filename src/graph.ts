@@ -2,31 +2,39 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Alias, isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument, visit } from 'yaml';
 import type { FieldPath, Finding } from './findings.js';
+import type { ViewerEdge, ViewerNode } from './viewer-data.js';
 
 /** `flows.yaml` as far as the commands read it; the full definition is in `schema/`. */
 export interface Flows {
-  platforms: Record<string, unknown>;
+  app: string;
+  platforms: Record<string, { title?: string; commit?: string }>;
   conditions?: Record<string, string>;
-  flows: Record<string, unknown>;
+  flows: Record<string, { title: string }>;
 }
 
 /** Header of a node file as far as the commands read it; the full definition is in `schema/`. */
 export interface NodeHeader {
   id: string;
   title: string;
-  kind: string;
+  kind: ViewerNode['kind'];
   flow: string;
+  status?: ViewerNode['status'];
+  visibility?: string;
+  owner?: string;
   aliases?: string[];
   depends_on?: string[];
-  source?: { platform?: string }[];
+  source?: { file: string; preview?: string; platform?: string }[];
+  links?: { title: string; url: string }[];
   states?: State[];
-  exits?: { to: string; when?: string }[];
+  exits?: { to: string; on?: string; when?: string; kind?: ViewerEdge['kind']; status?: ViewerEdge['status'] }[];
 }
 
 export interface State {
+  id: string;
+  title?: string;
   image?: string;
   when?: string;
-  variants?: { image: string; platform?: string }[];
+  variants?: { image: string; platform?: string; locale?: string; theme?: string }[];
 }
 
 /** YAML of one file. `T` holds only for a graph without `validate` findings. */
@@ -38,12 +46,17 @@ export interface GraphFile<T> {
   lineOf(field: FieldPath): number | undefined;
 }
 
+export interface NodeFile extends GraphFile<NodeHeader> {
+  /** Markdown below the header. */
+  body: string;
+}
+
 export interface Graph {
   dir: string;
   /** Undefined when the file could not be read as YAML. */
   flows: GraphFile<Flows> | undefined;
   /** Node files that could be read, sorted by path. */
-  nodes: GraphFile<NodeHeader>[];
+  nodes: NodeFile[];
   /** One finding for each file that could not be read. */
   unreadable: Finding[];
 }
@@ -63,16 +76,16 @@ export function loadGraph(dir: string | undefined): Graph {
   }
 
   const unreadable: Finding[] = [];
-  const read = <T>(path: string, parse: (path: string, text: string) => GraphFile<T> | Finding) => {
+  const read = <F extends GraphFile<unknown>>(path: string, parse: (path: string, text: string) => F | Finding) => {
     const result = parse(path, readFileSync(join(root, path), 'utf8'));
     if ('data' in result) return result;
     unreadable.push(result);
     return undefined;
   };
-  const flows = read<Flows>('flows.yaml', parseYaml);
+  const flows = read('flows.yaml', parseYaml<Flows>);
   const nodes = listFiles(root, 'nodes')
     .filter((name) => name.endsWith('.md'))
-    .map((name) => read<NodeHeader>(`nodes/${name}`, parseNode))
+    .map((name) => read(`nodes/${name}`, parseNode))
     .filter((file) => file !== undefined);
   return { dir: root, flows, nodes, unreadable };
 }
@@ -87,7 +100,19 @@ export function listFiles(root: string, directory: string): string[] {
     .sort();
 }
 
-function parseNode(path: string, text: string): GraphFile<NodeHeader> | Finding {
+/** Nodes of these kinds have a UI of the app or the OS, so their states should have images. */
+export function needsImages({ kind }: NodeHeader): boolean {
+  return ['screen', 'dialog', 'system'].includes(kind);
+}
+
+/** SHA-256 of the image a Git LFS pointer stands for, or undefined when the content is not a pointer. */
+export function lfsPointerHash(content: Buffer): string | undefined {
+  return /^version https:\/\/git-lfs\.github\.com\/spec\/v1\n(?:.*\n)*?oid sha256:([0-9a-f]{64})\n/.exec(
+    content.subarray(0, 1024).toString('latin1'),
+  )?.[1];
+}
+
+function parseNode(path: string, text: string): NodeFile | Finding {
   const match = /^---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)??---[ \t]*(?:\r?\n|$)/.exec(text);
   if (!match) {
     return {
@@ -99,7 +124,8 @@ function parseNode(path: string, text: string): GraphFile<NodeHeader> | Finding 
       fix: 'start the file with a line ---, the fields of the node and another line ---',
     };
   }
-  return parseYaml(path, match[1] ?? '', 1);
+  const header = parseYaml<NodeHeader>(path, match[1] ?? '', 1);
+  return 'data' in header ? { ...header, body: text.slice(match[0].length) } : header;
 }
 
 /** `linesBefore` is the number of lines of the file above the YAML text. */

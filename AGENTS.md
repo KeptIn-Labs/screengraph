@@ -11,6 +11,8 @@ All code, comments, documentation, commit messages and pull requests are written
 - `examples/parcel/` - valid graph of a fictional app
 - `examples/invalid/<case>/` - graphs that each break one rule; the directory name is the finding code
 - `src/` - the command-line tool; it reads fields and allowed values from `schema/` and does not repeat them
+- `viewer/` - browser code of the website that `build` writes, bundled into `dist/viewer/`; it reads the data described in `src/viewer-data.ts`
+- `assets/` - screenshots of the viewer for `README.md`; take them again when its look changes
 - `test/` - checks of the examples against the schemas and of the built command-line tool
 
 A change of the format updates the specification, the schemas and the examples in the same pull request.
@@ -21,7 +23,7 @@ Everything here is public. Examples show only the fictional app: no screenshots,
 
 ## Images
 
-Images under `examples/` are stored in Git LFS. Run `git lfs install` once per machine before adding one. Name the file `<sha256>.webp` after the output of `shasum -a 256 <file>`.
+Images under `examples/` and `assets/` are stored in Git LFS. Run `git lfs install` once per machine before adding one, and `git lfs pull` before running the tests. Name an image of an example `<sha256>.webp` after the output of `shasum -a 256 <file>`.
 
 ## Commands
 
@@ -30,7 +32,7 @@ npm ci     # install dependencies
 npm test   # type-check, build to dist/ and run all tests
 ```
 
-Run both before opening a pull request and quote the result of the tests.
+Run both before opening a pull request and quote the result of the tests. The tests do not cover the viewer in a browser: after a change in `viewer/`, build `examples/parcel` with `--out` and check it there.
 
 ## Release
 

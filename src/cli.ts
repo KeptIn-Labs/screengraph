@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { join } from 'node:path';
 import { count, type Finding, formatFinding, sortFindings, summarize } from './findings.js';
+import { buildFindings, checkOutput, viewerData, writeSite } from './build.js';
 import { CannotRunError, type Graph, loadGraph } from './graph.js';
 import { impact } from './impact.js';
 import { lint } from './lint.js';
@@ -10,8 +12,15 @@ import { validate } from './validate.js';
 interface Command {
   /** Name of the required argument, if the command takes one. */
   argument?: string;
+  /** Options besides --dir. */
+  options?: (keyof Options)[];
   description: string;
-  run: (graph: Graph, argument: string) => number;
+  run: (graph: Graph, argument: string, options: Options) => number;
+}
+
+interface Options {
+  out?: string;
+  strict?: boolean;
 }
 
 const commands: Record<string, Command> = {
@@ -43,6 +52,27 @@ const commands: Record<string, Command> = {
       return 1;
     },
   },
+  build: {
+    options: ['out', 'strict'],
+    description: 'Build a static website that shows the graph',
+    run: (graph, _, { out = 'dist', strict = false }) => {
+      checkOutput(graph, out);
+      const invalid = validate(graph);
+      if (invalid.length > 0) {
+        printFindings(invalid);
+        console.log('build: skipped, fix the errors above first');
+        return 1;
+      }
+      const findings = buildFindings(graph, strict);
+      if (findings.some(({ level }) => level === 'error')) return report('build', graph, findings);
+      printFindings(findings);
+      const data = viewerData(graph);
+      writeSite(graph, data, out);
+      const size = `${count(data.nodes.length, 'node')}, ${count(data.edges.length, 'edge')}`;
+      console.log(`build: OK (${size}) -> ${join(out, 'index.html')}`);
+      return 0;
+    },
+  },
 };
 
 const synopsis = (name: string, { argument }: Command) => (argument === undefined ? name : `${name} <${argument}>`);
@@ -56,6 +86,8 @@ ${Object.entries(commands)
 
 Options:
   --dir <path>  Root of the graph repository (default: current directory)
+  --out <path>  Output directory of build (default: dist)
+  --strict      Let build fail when an edge or an image is missing
   --help        Show this help
   --version     Show the version`;
 
@@ -91,22 +123,27 @@ function main(args: string[]): number {
     throw new CannotRunError(`${problem}. Use one of the commands ${Object.keys(commands).join(', ')}.`);
   }
   const command = commands[name]!;
+  for (const option of ['out', 'strict'] as const) {
+    if (values[option] !== undefined && !command.options?.includes(option)) {
+      throw new CannotRunError(`--${option} is an option of build, not of ${name}.`);
+    }
+  }
   try {
-    return runCommand(command, rest, values.dir);
+    return runCommand(command, rest, values.dir, values);
   } catch (error) {
     if (command.argument === undefined || !(error instanceof CannotRunError)) throw error;
     throw new CannotRunError(`${error.message}\nUsage: screengraph ${synopsis(name, command)} [--dir <path>]`);
   }
 }
 
-function runCommand(command: Command, args: string[], dir: string | undefined): number {
+function runCommand(command: Command, args: string[], dir: string | undefined, options: Options): number {
   const argument = command.argument === undefined ? '' : args.shift();
   if (command.argument !== undefined && !argument) throw new CannotRunError(`No ${command.argument} given.`);
   const [extra] = args;
   if (extra !== undefined) {
     throw new CannotRunError(`Unexpected argument "${extra}". To check another directory, pass --dir ${extra}.`);
   }
-  return command.run(loadGraph(dir), argument!);
+  return command.run(loadGraph(dir), argument!, options);
 }
 
 function parseArguments(args: string[]) {
@@ -114,7 +151,13 @@ function parseArguments(args: string[]) {
     return parseArgs({
       args,
       allowPositionals: true,
-      options: { dir: { type: 'string' }, help: { type: 'boolean' }, version: { type: 'boolean' } },
+      options: {
+        dir: { type: 'string' },
+        out: { type: 'string' },
+        strict: { type: 'boolean' },
+        help: { type: 'boolean' },
+        version: { type: 'boolean' },
+      },
     });
   } catch (error) {
     throw new CannotRunError(`${(error as Error).message}\nRun screengraph --help to see the options.`);
