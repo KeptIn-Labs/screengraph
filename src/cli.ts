@@ -3,10 +3,18 @@ import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { count, type Finding, formatFinding, sortFindings, summarize } from './findings.js';
 import { CannotRunError, type Graph, loadGraph } from './graph.js';
+import { impact } from './impact.js';
 import { lint } from './lint.js';
 import { validate } from './validate.js';
 
-const commands: Record<string, { description: string; run: (graph: Graph) => number }> = {
+interface Command {
+  /** Name of the required argument, if the command takes one. */
+  argument?: string;
+  description: string;
+  run: (graph: Graph, argument: string) => number;
+}
+
+const commands: Record<string, Command> = {
   validate: {
     description: 'Check that each file of the graph is well-formed',
     run: (graph) => report('validate', graph, validate(graph)),
@@ -21,13 +29,29 @@ const commands: Record<string, { description: string; run: (graph: Graph) => num
       return 1;
     },
   },
+  impact: {
+    argument: 'dependency',
+    description: 'List the nodes that depend on a feature flag, a Remote Config key or an API',
+    run: (graph, dependency) => {
+      const invalid = validate(graph);
+      if (invalid.length === 0) {
+        for (const line of impact(graph, dependency)) console.log(line);
+        return 0;
+      }
+      printFindings(invalid);
+      console.log('impact: skipped, fix the errors above first');
+      return 1;
+    },
+  },
 };
+
+const synopsis = (name: string, { argument }: Command) => (argument === undefined ? name : `${name} <${argument}>`);
 
 const help = `Usage: screengraph <command> [--dir <path>]
 
 Commands:
 ${Object.entries(commands)
-  .map(([name, { description }]) => `  ${name.padEnd(10)}${description}`)
+  .map(([name, command]) => `  ${synopsis(name, command).padEnd(21)}${command.description}`)
   .join('\n')}
 
 Options:
@@ -61,15 +85,28 @@ function main(args: string[]): number {
     console.log(help);
     return 0;
   }
-  const [name, extra] = positionals;
+  const [name, ...rest] = positionals;
   if (name === undefined || !Object.hasOwn(commands, name)) {
     const problem = name === undefined ? 'No command given' : `Unknown command "${name}"`;
     throw new CannotRunError(`${problem}. Use one of the commands ${Object.keys(commands).join(', ')}.`);
   }
+  const command = commands[name]!;
+  try {
+    return runCommand(command, rest, values.dir);
+  } catch (error) {
+    if (command.argument === undefined || !(error instanceof CannotRunError)) throw error;
+    throw new CannotRunError(`${error.message}\nUsage: screengraph ${synopsis(name, command)} [--dir <path>]`);
+  }
+}
+
+function runCommand(command: Command, args: string[], dir: string | undefined): number {
+  const argument = command.argument === undefined ? '' : args.shift();
+  if (command.argument !== undefined && !argument) throw new CannotRunError(`No ${command.argument} given.`);
+  const [extra] = args;
   if (extra !== undefined) {
     throw new CannotRunError(`Unexpected argument "${extra}". To check another directory, pass --dir ${extra}.`);
   }
-  return commands[name]!.run(loadGraph(values.dir));
+  return command.run(loadGraph(dir), argument!);
 }
 
 function parseArguments(args: string[]) {

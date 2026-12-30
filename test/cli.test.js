@@ -101,7 +101,7 @@ test('--version prints the package version', () => {
 test('--help lists each command on one line', () => {
   const { status, lines } = run(['--help']);
   assert.equal(status, 0);
-  for (const command of ['validate', 'lint']) {
+  for (const command of ['validate', 'lint', 'impact <dependency>']) {
     assert.equal(lines.filter((line) => line.startsWith(`  ${command} `)).length, 1);
   }
 });
@@ -255,6 +255,77 @@ test('lint counts errors and warnings separately and names the ways out', () => 
   assert.match(lines[3], /Fix: add "premium-user" under conditions in flows\.yaml, or write the condition as a sentence\.$/);
   assert.equal(lines.at(-1), 'lint: 5 errors, 1 warning in 2 files');
   assert.equal(status, 1);
+});
+
+test('impact lists the nodes that depend on the argument', () => {
+  assert.deepEqual(run(['impact', 'parcels-api', '--dir', 'examples/parcel']), {
+    status: 0,
+    stderr: '',
+    lines: [
+      'parcel-detail\tParcel detail\ttracking\tnodes/parcel-detail.md',
+      'parcel-list\tParcel list\ttracking\tnodes/parcel-list.md',
+      'impact: 2 nodes depend on "parcels-api"',
+    ],
+  });
+  assert.deepEqual(run(['impact', 'flag:live-map'], join(root, 'examples/parcel')).lines, [
+    'parcel-detail\tParcel detail\ttracking\tnodes/parcel-detail.md',
+    'impact: 1 node depends on "flag:live-map"',
+  ]);
+});
+
+test('impact sorts by flow, then id, and keeps each node on one line', () => {
+  const extra = 'depends_on:\n  - api\n';
+  const dir = graph({
+    'flows.yaml': `${FLOWS}  account:\n    title: Account\n`,
+    'nodes/a.md': node('a', extra),
+    'nodes/b.md': node('b', extra).replace('title: Title', 'title: "Two\\n\\tlines"'),
+    'nodes/c.md': node('c', extra).replace('flow: main', 'flow: account'),
+  });
+  assert.deepEqual(run(['impact', 'api', '--dir', dir]).lines, [
+    'c\tTitle\taccount\tnodes/c.md',
+    'a\tTitle\tmain\tnodes/a.md',
+    'b\tTwo lines\tmain\tnodes/b.md',
+    'impact: 3 nodes depend on "api"',
+  ]);
+});
+
+test('impact lists the known dependencies when no node depends on the argument', () => {
+  for (const dependency of ['parcel-api', 'Parcels-API']) {
+    assert.deepEqual(run(['impact', dependency, '--dir', 'examples/parcel']), {
+      status: 0,
+      stderr: '',
+      lines: [
+        `impact: no node depends on "${dependency}"`,
+        'Known dependencies: auth-api, flag:live-map, parcels-api, push-notifications',
+      ],
+    });
+  }
+  const dir = graph({ 'nodes/start.md': node('start') });
+  assert.equal(run(['impact', 'api', '--dir', dir]).lines[1], 'Known dependencies: (none)');
+});
+
+test('impact prints the validate findings of an invalid graph instead of a list', () => {
+  const { status, lines } = run(['impact', 'api', '--dir', 'examples/invalid/invalid-value']);
+  assert.match(lines[0], / error invalid-value kind: /);
+  assert.deepEqual(lines.slice(1), ['impact: skipped, fix the errors above first']);
+  assert.equal(status, 1);
+});
+
+test('impact shows its usage when it cannot run', () => {
+  const empty = mkdtempSync(join(temp, 'empty-'));
+  const cases = [
+    [['impact'], /^No dependency given\./],
+    [['impact', ''], /^No dependency given\./],
+    [['impact', 'api', 'other'], /^Unexpected argument "other"\./],
+    [['impact', 'api'], /^No flows\.yaml in the current directory\. /],
+  ];
+  for (const [args, message] of cases) {
+    const { status, lines, stderr } = run(args, empty);
+    assert.match(stderr, message);
+    assert.ok(stderr.endsWith('\nUsage: screengraph impact <dependency> [--dir <path>]\n'), stderr);
+    assert.deepEqual(lines, []);
+    assert.equal(status, 2);
+  }
 });
 
 test('an image that is a Git LFS pointer gives the same result as the image', () => {

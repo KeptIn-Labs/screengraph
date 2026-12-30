@@ -4,7 +4,7 @@ Screen-flow docs your coding agent maintains.
 
 screengraph is a declarative, git-versioned format for documenting the screen flows of an app: screenshots are nodes, transitions between them are edges. A coding agent keeps the files up to date, a person reads the result.
 
-> **Status:** v0 is in development. The format, its JSON Schemas, an example and the commands `validate` and `lint` are here; the viewer is not yet.
+> **Status:** v0 is in development. The format, its JSON Schemas, an example and the commands `validate`, `lint` and `impact` are here; the viewer is not yet.
 
 ## File layout
 
@@ -84,6 +84,31 @@ The line is left out when the field is not in the file. The field is `-` when th
 | `node-without-state` | `lint` | warning | A screen, dialog or system node has no state. |
 | `state-without-image` | `lint` | warning | A state of such a node has neither an image nor a variant. |
 | `unreferenced-image` | `lint` | warning | No state or variant references a file in `images/`. |
+
+### Impact of a change
+
+`impact <dependency>` lists the nodes to review when a feature flag, a Remote Config key or an API changes: those that name it in `depends_on`.
+
+```bash
+npx screengraph impact parcels-api --dir examples/parcel
+```
+
+```text
+parcel-detail	Parcel detail	tracking	nodes/parcel-detail.md
+parcel-list	Parcel list	tracking	nodes/parcel-list.md
+impact: 2 nodes depend on "parcels-api"
+```
+
+The columns are separated by tabs: node id, title, flow id and file. The nodes are sorted by flow, then by id.
+
+The values of `depends_on` are free identifiers and are matched exactly, including upper and lower case. When no node depends on the argument, the command lists the known dependencies, so a typo is easy to spot:
+
+```text
+impact: no node depends on "parcel-api"
+Known dependencies: auth-api, flag:live-map, parcels-api, push-notifications
+```
+
+The exit code is `0` in both cases. It is `1` when `validate` finds errors, which are printed instead of the list, and `2` when the command could not run.
 
 ## License
 

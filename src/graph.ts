@@ -13,9 +13,11 @@ export interface Flows {
 /** Header of a node file as far as the commands read it; the full definition is in `schema/`. */
 export interface NodeHeader {
   id: string;
+  title: string;
   kind: string;
   flow: string;
   aliases?: string[];
+  depends_on?: string[];
   source?: { platform?: string }[];
   states?: State[];
   exits?: { to: string; when?: string }[];
