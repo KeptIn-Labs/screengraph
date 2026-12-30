@@ -37,7 +37,7 @@ AGENTS.md               instructions for the agent that maintains the graph
 - Without whitespace, it is a reference to a condition id in `flows.yaml`: `when: signed-in`.
 - With whitespace, it is free text for a one-off condition: `when: The session has expired`.
 
-**Images** are WebP only. The file name is the lowercase hex SHA-256 of the file content, which equals the file's Git LFS object id. Images are tracked by Git LFS:
+**Images** are WebP only. The file name is the lowercase hex SHA-256 of the file content, which equals the file's Git LFS object id. Every image that a state or a variant references exists in `images/`, and every file in `images/` is referenced by at least one state or variant. Images are tracked by Git LFS:
 
 ```text
 images/*.webp filter=lfs diff=lfs merge=lfs -text
