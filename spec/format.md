@@ -145,8 +145,8 @@ Nodes of kind `screen`, `dialog` and `system` should have at least one state, an
 
 | Status | Meaning |
 |---|---|
-| `draft` | Incomplete. |
-| `inferred` | Written from reading the code, not observed. |
+| `draft` | Incomplete, or known only from a supplied screenshot. |
+| `inferred` | Written from reading the code, not observed in the running app. |
 | `verified` | Observed in the running app. |
 | `deprecated` | No longer in the app. |
 
@@ -187,7 +187,7 @@ Items of `exits`. An edge is written on the node it leaves.
 | `error` | After a failure. |
 | `back` | To an earlier node. |
 
-An edge is `verified` only when the transition was observed in the running app. An edge written from reading the code is `inferred`, even between two `verified` nodes.
+An edge is `verified` only when the transition was observed in the running app. Otherwise it is `inferred`, whether it was read from the code or from a screenshot, even between two `verified` nodes.
 
 ## JSON Schema
 

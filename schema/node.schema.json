@@ -23,7 +23,7 @@
       "$ref": "#/$defs/id"
     },
     "status": {
-      "description": "How far the node can be trusted: draft (incomplete), inferred (written from reading code), verified (observed in the running app), deprecated (no longer in the app).",
+      "description": "How far the node can be trusted: draft (incomplete, or known only from a supplied screenshot), inferred (written from reading the code, not observed in the running app), verified (observed in the running app), deprecated (no longer in the app).",
       "enum": ["draft", "inferred", "verified", "deprecated"],
       "default": "draft"
     },
@@ -189,7 +189,7 @@
             "default": "main"
           },
           "status": {
-            "description": "How far the edge can be trusted: inferred (not observed) or verified (the transition was observed in the running app).",
+            "description": "How far the edge can be trusted: inferred (not observed in the running app, whether read from the code or from a screenshot) or verified (the transition was observed in the running app).",
             "enum": ["inferred", "verified"],
             "default": "inferred"
           }

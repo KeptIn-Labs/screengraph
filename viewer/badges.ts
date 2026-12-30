@@ -10,7 +10,7 @@ const kinds: Record<ViewerNode['kind'], { meaning: string; icon: string }> = {
 };
 
 const statuses: Record<ViewerNode['status'], string> = {
-  draft: 'incomplete',
+  draft: 'incomplete, or known only from a screenshot',
   inferred: 'read from the code',
   verified: 'seen in the running app',
   deprecated: 'no longer in the app',
@@ -64,7 +64,7 @@ export function legend(): HTMLElement {
           meaning,
         ]),
         [h('span', { className: 'arrow' }, edgeSample(undefined, 'verified'), 'Solid'), 'verified, seen in the running app'],
-        [h('span', { className: 'arrow' }, edgeSample(undefined, 'inferred'), 'Dashed'), 'inferred, read from the code'],
+        [h('span', { className: 'arrow' }, edgeSample(undefined, 'inferred'), 'Dashed'), 'inferred, read from the code or a screenshot'],
       ]),
       group(
         'Node kinds',
