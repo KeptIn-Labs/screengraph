@@ -1,0 +1,21 @@
+schema: 1
+app: Parcel
+platforms:
+  ios:
+    title: iOS
+    repository: https://example.com/parcel/ios
+    commit: "4f2a9c1"
+  android:
+    title: Android
+    repository: https://example.com/parcel/android
+conditions:
+  signed-in: The user is signed in
+  signed-out: The user is not signed in
+  has-parcels: The account has at least one parcel
+flows:
+  onboarding:
+    title: Onboarding
+    description: From the first launch to the list of parcels.
+  tracking:
+    title: Tracking
+    description: Following and managing parcels.

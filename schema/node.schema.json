@@ -1,0 +1,222 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "screengraph node header",
+  "description": "The YAML header of a nodes/<id>.md file. See spec/format.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "kind", "flow"],
+  "properties": {
+    "id": {
+      "description": "Id of the node. Equals the file name without .md.",
+      "$ref": "#/$defs/id"
+    },
+    "title": {
+      "description": "Name of the node for people.",
+      "$ref": "#/$defs/text"
+    },
+    "kind": {
+      "description": "What the node stands for: a full screen of the app, a dialog over a screen, a gate (decision without UI), system UI owned by the OS, or something external to the app.",
+      "enum": ["screen", "dialog", "gate", "system", "external"]
+    },
+    "flow": {
+      "description": "Id of the flow in flows.yaml the node belongs to.",
+      "$ref": "#/$defs/id"
+    },
+    "status": {
+      "description": "How far the node can be trusted: draft (incomplete), inferred (written from reading code), verified (observed in the running app), deprecated (no longer in the app).",
+      "enum": ["draft", "inferred", "verified", "deprecated"],
+      "default": "draft"
+    },
+    "visibility": {
+      "description": "Whether the node may be shown outside the team.",
+      "enum": ["internal", "public"],
+      "default": "internal"
+    },
+    "aliases": {
+      "description": "Former ids of the node, so that old links keep working.",
+      "type": "array",
+      "items": {
+        "description": "A former id of the node.",
+        "$ref": "#/$defs/id"
+      }
+    },
+    "source": {
+      "description": "Pointers to the code behind the node.",
+      "type": "array",
+      "items": {
+        "description": "One pointer to code.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file"],
+        "properties": {
+          "file": {
+            "description": "Path of the file in the repository of the app.",
+            "$ref": "#/$defs/text"
+          },
+          "preview": {
+            "description": "Name of the preview in that file that renders the node.",
+            "$ref": "#/$defs/text"
+          },
+          "platform": {
+            "description": "Id of the platform in flows.yaml the file belongs to.",
+            "$ref": "#/$defs/id"
+          }
+        }
+      }
+    },
+    "owner": {
+      "description": "Person or team responsible for the node.",
+      "$ref": "#/$defs/text"
+    },
+    "depends_on": {
+      "description": "What the node depends on: feature flags, Remote Config keys, APIs.",
+      "type": "array",
+      "items": {
+        "description": "Free identifier of one dependency.",
+        "$ref": "#/$defs/text"
+      }
+    },
+    "links": {
+      "description": "Related pages, such as a design or an issue.",
+      "type": "array",
+      "items": {
+        "description": "One link.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "url"],
+        "properties": {
+          "title": {
+            "description": "Text of the link.",
+            "$ref": "#/$defs/text"
+          },
+          "url": {
+            "description": "Address of the page, starting with http:// or https://.",
+            "type": "string",
+            "pattern": "^https?://"
+          }
+        }
+      }
+    },
+    "meta": {
+      "description": "Free map for the graph's own use. The tools ignore it.",
+      "type": "object"
+    },
+    "states": {
+      "description": "States the node can be seen in.",
+      "type": "array",
+      "items": {
+        "description": "One state.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": {
+            "description": "Id of the state, unique within the node.",
+            "$ref": "#/$defs/id"
+          },
+          "title": {
+            "description": "Name of the state for people.",
+            "$ref": "#/$defs/text"
+          },
+          "image": {
+            "description": "Screenshot of the state.",
+            "$ref": "#/$defs/image"
+          },
+          "when": {
+            "description": "Condition under which the node is in this state.",
+            "$ref": "#/$defs/condition"
+          },
+          "variants": {
+            "description": "Further screenshots of the same state on another platform, in another locale or theme.",
+            "type": "array",
+            "items": {
+              "description": "One variant. Names at least one of platform, locale and theme.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["image"],
+              "anyOf": [
+                { "required": ["platform"] },
+                { "required": ["locale"] },
+                { "required": ["theme"] }
+              ],
+              "properties": {
+                "image": {
+                  "description": "Screenshot of the variant.",
+                  "$ref": "#/$defs/image"
+                },
+                "platform": {
+                  "description": "Id of the platform in flows.yaml the screenshot was taken on.",
+                  "$ref": "#/$defs/id"
+                },
+                "locale": {
+                  "description": "Locale of the screenshot, such as en or pt-BR.",
+                  "$ref": "#/$defs/text"
+                },
+                "theme": {
+                  "description": "Theme of the screenshot.",
+                  "enum": ["light", "dark"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "exits": {
+      "description": "Edges that leave the node.",
+      "type": "array",
+      "items": {
+        "description": "One edge.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["to"],
+        "properties": {
+          "to": {
+            "description": "Id of the target node. Never an alias.",
+            "$ref": "#/$defs/id"
+          },
+          "on": {
+            "description": "What triggers the transition, such as \"Tap Continue\".",
+            "$ref": "#/$defs/text"
+          },
+          "when": {
+            "description": "Condition under which the trigger leads to this target.",
+            "$ref": "#/$defs/condition"
+          },
+          "kind": {
+            "description": "Role of the edge: the expected way forward (main), past an optional step (skip), after a failure (error) or to an earlier node (back).",
+            "enum": ["main", "skip", "error", "back"],
+            "default": "main"
+          },
+          "status": {
+            "description": "How far the edge can be trusted: inferred (not observed) or verified (the transition was observed in the running app).",
+            "enum": ["inferred", "verified"],
+            "default": "inferred"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "description": "Lowercase letters, digits and single hyphens.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "text": {
+      "description": "Non-empty text.",
+      "type": "string",
+      "minLength": 1
+    },
+    "condition": {
+      "description": "Without whitespace: id of a condition in flows.yaml. With whitespace: free text.",
+      "type": "string",
+      "minLength": 1
+    },
+    "image": {
+      "description": "Path of a WebP file named by the lowercase hex SHA-256 of its content.",
+      "type": "string",
+      "pattern": "^images/[0-9a-f]{64}\\.webp$"
+    }
+  }
+}
