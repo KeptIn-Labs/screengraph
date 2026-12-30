@@ -101,7 +101,7 @@ test('--version prints the package version', () => {
 test('--help lists each command on one line', () => {
   const { status, lines } = run(['--help']);
   assert.equal(status, 0);
-  for (const command of ['validate', 'lint', 'impact <dependency>']) {
+  for (const command of ['validate', 'lint', 'impact <dependency>', 'build']) {
     assert.equal(lines.filter((line) => line.startsWith(`  ${command} `)).length, 1);
   }
 });

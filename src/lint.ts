@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { closest, fieldName, type FieldPath, type Finding } from './findings.js';
-import { type Graph, type GraphFile, listFiles, type NodeHeader } from './graph.js';
+import { type Graph, type GraphFile, lfsPointerHash, listFiles, needsImages, type NodeHeader } from './graph.js';
 
 /** Checks the files against each other and against `images/`. The graph has no `validate` findings. */
 export function lint(graph: Graph): Finding[] {
@@ -73,13 +73,12 @@ export function lint(graph: Graph): Finding[] {
     }
     data.source?.forEach(({ platform }, index) => checkPlatform(['source', index, 'platform'], platform));
 
-    const needsImages = ['screen', 'dialog', 'system'].includes(data.kind);
-    if (needsImages && !data.states?.length) {
+    if (needsImages(data) && !data.states?.length) {
       add('warning', 'node-without-state', ['states'], `a ${data.kind} has no state`, 'add at least one state with an image');
     }
     data.states?.forEach((state, index) => {
       const path = ['states', index];
-      if (needsImages && !state.image && !state.variants?.length) {
+      if (needsImages(data) && !state.image && !state.variants?.length) {
         add(
           'warning',
           'state-without-image',
@@ -132,8 +131,5 @@ export function lint(graph: Graph): Finding[] {
 /** SHA-256 of an image, also when Git LFS has not replaced its pointer by the content yet. */
 function contentHash(path: string): string {
   const content = readFileSync(path);
-  const pointer = /^version https:\/\/git-lfs\.github\.com\/spec\/v1\n(?:.*\n)*?oid sha256:([0-9a-f]{64})\n/.exec(
-    content.subarray(0, 1024).toString('latin1'),
-  );
-  return pointer?.[1] ?? createHash('sha256').update(content).digest('hex');
+  return lfsPointerHash(content) ?? createHash('sha256').update(content).digest('hex');
 }
