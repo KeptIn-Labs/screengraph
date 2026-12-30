@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "screengraph flows.yaml",
+  "description": "The flows.yaml file of a graph repository. See spec/format.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "app", "platforms", "flows"],
+  "properties": {
+    "schema": {
+      "description": "Version of the screengraph format the repository uses.",
+      "type": "integer",
+      "const": 1
+    },
+    "app": {
+      "description": "Name of the app.",
+      "$ref": "#/$defs/text"
+    },
+    "platforms": {
+      "description": "Platforms the graph covers, by platform id.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": {
+        "description": "One platform. Write {} when no field is known.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "description": "Name of the platform for people.",
+            "$ref": "#/$defs/text"
+          },
+          "repository": {
+            "description": "Where the code of the app for this platform lives, usually a URL.",
+            "$ref": "#/$defs/text"
+          },
+          "commit": {
+            "description": "App commit the screenshots were taken from.",
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "conditions": {
+      "description": "Named conditions, by condition id. The value is the text of the condition.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": {
+        "description": "Text of the condition.",
+        "$ref": "#/$defs/text"
+      }
+    },
+    "flows": {
+      "description": "Flows of the app, by flow id. Every node belongs to one of them.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": {
+        "description": "One flow.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title"],
+        "properties": {
+          "title": {
+            "description": "Name of the flow for people.",
+            "$ref": "#/$defs/text"
+          },
+          "description": {
+            "description": "What the flow is for.",
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "description": "Lowercase letters, digits and single hyphens.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "text": {
+      "description": "Non-empty text.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

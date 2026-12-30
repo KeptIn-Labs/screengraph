@@ -1,0 +1,72 @@
+# screengraph Project Rules
+
+## Language
+
+All code, comments, documentation, commit messages and pull requests are written in English.
+
+## Project Structure
+
+- `spec/format.md` - the specification of the format
+- `schema/` - JSON Schemas of `flows.yaml` and the node header
+- `examples/parcel/` - valid graph of a fictional app
+- `examples/invalid/<case>/` - graphs that each break one rule; the directory name is the finding code
+- `test/` - checks of the examples against the schemas
+
+A change of the format updates the specification, the schemas and the examples in the same pull request.
+
+## Public Repository
+
+Everything here is public. Examples show only the fictional app: no screenshots, names or internal details of a real one.
+
+## Images
+
+Images under `examples/` are stored in Git LFS. Run `git lfs install` once per machine before adding one. Name the file `<sha256>.webp` after the output of `shasum -a 256 <file>`.
+
+## Commands
+
+```bash
+npm ci     # install dependencies
+npm test   # check the examples against the schemas
+```
+
+Run both before opening a pull request and quote the result of the tests.
+
+## Code Review Rules
+
+### Review Mindset
+- Focus on bugs, regressions, risk areas and missing guards.
+- Comment only when something requires attention; no praise, no per-change summaries.
+
+### What to Look For
+- A change of the format that does not update `spec/format.md`, `schema/` and `examples/` together, or leaves them contradicting each other.
+- An invalid example that breaks more than one rule, or whose directory name differs from its finding code.
+- Content that comes from a real app, or an image that is not in Git LFS.
+- Missing tests for new or changed logic; test ballast (tests that duplicate another test or exercise a library itself) flagged with a proposal to delete or merge.
+- TODOs, commented-out code, console output, or new dependencies not justified in the PR.
+
+### Severity Levels
+- **Blocker**: Must be fixed before merge (breaks functionality, fails the tests, security holes).
+- **Major**: High-risk or correctness issues that need resolution but may have workarounds.
+- **Minor**: Low-risk problems or incomplete implementations that should be addressed soon.
+- **Nitpick**: Only mention if it improves clarity or consistency; skip entirely if not meaningful.
+
+### Response Structure
+```markdown
+## Findings
+- **<Severity>** `<path>:<line>` – concise problem statement, impact, and proposed fix
+- Repeat per issue; omit section if truly no findings
+
+## Questions
+- Use when clarification is required to validate assumptions
+
+## Summary
+- Optional; provide only if it adds value (e.g., scope overview, residual risks)
+```
+
+### If No Findings
+- State explicitly: `No findings. Risks: <brief note on any remaining uncertainty>`
+
+## Commits and Pull Requests
+
+- Commit messages and PR titles follow Conventional Commits (`type: description`, lowercase, present tense, under 72 characters).
+- Branches are named `type/short-kebab-description`.

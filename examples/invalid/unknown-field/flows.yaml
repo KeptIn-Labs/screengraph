@@ -1,0 +1,7 @@
+schema: 1
+app: Invalid example
+platforms:
+  ios: {}
+flows:
+  main:
+    title: Main
