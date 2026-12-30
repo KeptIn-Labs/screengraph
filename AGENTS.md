@@ -12,10 +12,11 @@ All code, comments, documentation, commit messages and pull requests are written
 - `examples/invalid/<case>/` - graphs that each break one rule; the directory name is the finding code
 - `src/` - the command-line tool; it reads fields and allowed values from `schema/` and does not repeat them
 - `viewer/` - browser code of the website that `build` writes, bundled into `dist/viewer/`; it reads the data described in `src/viewer-data.ts`
+- `template/` - starting point of a graph repository, copied by its users; `template/AGENTS.md` is written for the agent of such a repository and sets no rules for this one
 - `assets/` - screenshots of the viewer for `README.md`; take them again when its look changes
-- `test/` - checks of the examples against the schemas and of the built command-line tool
+- `test/` - checks of the examples against the schemas, of the built command-line tool and of the template
 
-A change of the format updates the specification, the schemas and the examples in the same pull request.
+A change of the format updates the specification, the schemas, the examples and `template/AGENTS.md` in the same pull request.
 
 ## Public Repository
 
@@ -23,7 +24,7 @@ Everything here is public. Examples show only the fictional app: no screenshots,
 
 ## Images
 
-Images under `examples/` and `assets/` are stored in Git LFS. Run `git lfs install` once per machine before adding one, and `git lfs pull` before running the tests. Name an image of an example `<sha256>.webp` after the output of `shasum -a 256 <file>`.
+Images under `examples/`, `assets/` and `template/` are stored in Git LFS. Run `git lfs install` once per machine before adding one, and `git lfs pull` before running the tests. Name an image of an example `<sha256>.webp` after the output of `shasum -a 256 <file>`.
 
 ## Commands
 
@@ -36,7 +37,7 @@ Run both before opening a pull request and quote the result of the tests. The te
 
 ## Release
 
-Raise `version` in `package.json` through a pull request, then push the tag `v<version>` on `main`. The Publish workflow publishes it to npm. Never run `npm publish` locally.
+Raise `version` in `package.json` and the version of `screengraph` in `template/package.json` through one pull request, then push the tag `v<version>` on `main`. The Publish workflow publishes it to npm. Never run `npm publish` locally.
 
 ## Code Review Rules
 

@@ -1,0 +1,8 @@
+schema: 1
+app: My app
+platforms:
+  ios:
+    title: iOS
+flows:
+  sample-flow:
+    title: Sample flow

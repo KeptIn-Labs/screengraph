@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "scripts": {
+    "validate": "screengraph validate",
+    "lint": "screengraph lint",
+    "build": "screengraph build --strict",
+    "check": "npm run validate && npm run lint && npm run build"
+  },
+  "devDependencies": {
+    "screengraph": "0.1.0"
+  }
+}
