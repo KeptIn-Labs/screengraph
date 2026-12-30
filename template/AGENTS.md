@@ -155,7 +155,7 @@ The title is the name of the screen in the app. When the heading changes with th
 | `title` | yes | name of the node for people |
 | `kind` | yes | `screen`: a full screen of the app<br>`dialog`: a sheet, alert or modal over a screen<br>`gate`: a decision without UI<br>`system`: UI of the operating system, such as a permission prompt<br>`external`: a place outside the app, such as a website |
 | `flow` | yes | id of a flow in `flows.yaml` |
-| `status` | no, `draft` | `draft`: incomplete, or known only from a supplied screenshot<br>`inferred`: written from reading the code<br>`verified`: observed in the running app<br>`deprecated`: no longer in the app |
+| `status` | no, `draft` | `draft`: incomplete, or known only from a supplied screenshot<br>`inferred`: written from reading the code, not observed in the running app<br>`verified`: observed in the running app<br>`deprecated`: no longer in the app |
 | `visibility` | no, `internal` | `internal` or `public`: whether it may be shown outside the team |
 | `aliases` | no | former ids of the node |
 | `source` | no | code behind the node: `file` (required, path in the repository of the app), `preview` (name of the preview in the file), `platform` (id from `flows.yaml`) |
@@ -186,7 +186,7 @@ A state is one look of the same node, such as an empty and a filled list. A node
 | `on` | no | what triggers the transition, such as `Tap Continue` |
 | `when` | no | condition under which the trigger leads to this node |
 | `kind` | no, `main` | `main`: the expected way forward<br>`skip`: past an optional step<br>`error`: after a failure<br>`back`: to an earlier node, also from the last screen of a flow to its start |
-| `status` | no, `inferred` | `inferred`: not observed, whether you read it from the code or from a screenshot<br>`verified`: observed in the running app |
+| `status` | no, `inferred` | `inferred`: not observed in the running app, whether read from the code or from a screenshot<br>`verified`: the transition was observed in the running app |
 
 ### Rules for values
 
