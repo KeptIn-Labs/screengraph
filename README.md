@@ -6,7 +6,47 @@ screengraph is a declarative, git-versioned format for documenting the screen fl
 
 ![The viewer showing the whole graph of the example app](assets/viewer.png)
 
-> **Status:** v0 is in development. The format, its JSON Schemas, an example, the command-line tool and the viewer are here; a template of a graph repository is not yet.
+> **Status:** v0 is in development. The format, its JSON Schemas, an example, the command-line tool, the viewer and a template of a graph repository are here.
+
+## Start a graph repository
+
+[`template/`](template) is the starting point: a graph with one sample node, instructions for a coding agent and CI workflows. It needs Node.js 22 or newer and [Git LFS](https://git-lfs.com).
+
+Set up Git LFS first, otherwise the clone contains a pointer instead of the sample image:
+
+```bash
+git lfs install
+```
+
+Copy the directory into a new repository:
+
+```bash
+git clone --depth 1 https://github.com/KeptIn-Labs/screengraph.git
+```
+
+```bash
+cp -R screengraph/template my-app-screens
+```
+
+```bash
+cd my-app-screens
+```
+
+```bash
+git init -b main
+```
+
+Install the tools and check that everything works:
+
+```bash
+npm install
+```
+
+```bash
+npm run check
+```
+
+`dist/index.html` now shows the sample node. Commit the files, then give a coding agent access to the new repository and to the code of your app, and ask it to document a flow. The instructions it needs are in the [`AGENTS.md`](template/AGENTS.md) of the template.
 
 ## File layout
 
