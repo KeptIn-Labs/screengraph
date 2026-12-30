@@ -214,7 +214,7 @@
       "minLength": 1
     },
     "image": {
-      "description": "Path of a WebP file named by the lowercase hex SHA-256 of its content.",
+      "description": "images/<sha256>.webp, a WebP file named by the lowercase hex SHA-256 of its content.",
       "type": "string",
       "pattern": "^images/[0-9a-f]{64}\\.webp$"
     }

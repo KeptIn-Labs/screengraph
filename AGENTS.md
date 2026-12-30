@@ -10,7 +10,8 @@ All code, comments, documentation, commit messages and pull requests are written
 - `schema/` - JSON Schemas of `flows.yaml` and the node header
 - `examples/parcel/` - valid graph of a fictional app
 - `examples/invalid/<case>/` - graphs that each break one rule; the directory name is the finding code
-- `test/` - checks of the examples against the schemas
+- `src/` - the command-line tool; it reads fields and allowed values from `schema/` and does not repeat them
+- `test/` - checks of the examples against the schemas and of the built command-line tool
 
 A change of the format updates the specification, the schemas and the examples in the same pull request.
 
@@ -26,10 +27,14 @@ Images under `examples/` are stored in Git LFS. Run `git lfs install` once per m
 
 ```bash
 npm ci     # install dependencies
-npm test   # check the examples against the schemas
+npm test   # type-check, build to dist/ and run all tests
 ```
 
 Run both before opening a pull request and quote the result of the tests.
+
+## Release
+
+Raise `version` in `package.json` through a pull request, then push the tag `v<version>` on `main`. The Publish workflow publishes it to npm. Never run `npm publish` locally.
 
 ## Code Review Rules
 
