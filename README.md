@@ -130,7 +130,7 @@ The line is left out when the field is not in the file. The field is `-` when th
 | `unreferenced-image` | `lint` | warning | No state or variant references a file in `images/`. |
 | `flow-without-start` | `lint` | warning | A flow has nodes but no `start`. |
 | `exit-from-external` | `lint` | warning | An external node has exits. |
-| `unsupported-language` | `lint` | warning | The viewer has no labels in the language of the graph and uses English. |
+| `unsupported-language` | `lint` | warning | The viewer has no labels in the `language` that is set and uses English. |
 | `lfs-pointer` | `build` | warning | An image is still a Git LFS pointer. |
 
 ### Build the viewer
@@ -157,7 +157,7 @@ The output needs no server and makes no network request: open `index.html` from 
 
 `build` does not run the other checks of `lint`. Exits of an external node are left out without a warning.
 
-The viewer has its own labels in English and Czech. It uses the `language` of `flows.yaml` when it is one of them, and English otherwise. Texts of the graph are never translated.
+The viewer's own labels are English. To have them in Czech, set the optional `language: cs` in `flows.yaml`; an agent does so only when the owner of the graph asks for it. Texts of the graph are never translated.
 
 #### Read the map
 
