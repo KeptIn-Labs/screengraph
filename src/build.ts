@@ -86,11 +86,12 @@ export function viewerData(graph: Graph): ViewerData {
     app,
     platforms: Object.entries(platforms).map(([id, { title = id, commit }]) => ({ id, title, commit })),
     flows: [
-      ...Object.entries(flows).map(([id, { title }]) => ({ id, title })),
+      ...Object.entries(flows).map(([id, { title, start }]) => ({ id, title, start })),
       ...[...used].filter((id) => !Object.hasOwn(flows, id)).map((id) => ({ id, title: id })),
     ].filter(({ id }) => used.has(id)),
     nodes,
-    edges: graph.nodes.flatMap(({ data }) =>
+    // An external node has no exits; those written for version 0.1.0 are left out.
+    edges: graph.nodes.filter(({ data }) => data.kind !== 'external').flatMap(({ data }) =>
       (data.exits ?? [])
         .filter(({ to }) => ids.has(to))
         .map(({ to, on, when, kind = 'main', status = 'inferred' }) => ({

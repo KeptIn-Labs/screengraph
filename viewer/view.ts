@@ -1,4 +1,5 @@
-import type { Box, GraphMap } from './map.js';
+import type { Box } from './edges.js';
+import type { GraphMap } from './map.js';
 
 const MAX_SCALE = 4;
 const MARGIN = 24;
@@ -39,9 +40,9 @@ export class View {
     this.draw();
   }
 
-  /** Puts the box in the middle, whole and at most in its natural size. */
-  center(box: Box): void {
-    this.scale = this.scaleOf(box);
+  /** Puts the box in the middle, whole and at most in its natural size or in `maxScale`. */
+  center(box: Box, maxScale = 1): void {
+    this.scale = Math.min(maxScale, this.scaleOf(box));
     this.x = this.canvas.clientWidth / 2 - (box.x + box.width / 2) * this.scale;
     this.y = this.canvas.clientHeight / 2 - (box.y + box.height / 2) * this.scale;
     this.fitted = false;
@@ -66,7 +67,8 @@ export class View {
     return this.scaleOf(this.map.size);
   }
 
-  private scaleOf({ width, height }: { width: number; height: number }): number {
+  /** The largest scale, up to the natural size, in which the whole box fits into the canvas. */
+  scaleOf({ width, height }: { width: number; height: number }): number {
     const available = { width: this.canvas.clientWidth - 2 * MARGIN, height: this.canvas.clientHeight - 2 * MARGIN };
     return Math.max(0.01, Math.min(1, available.width / width, available.height / height));
   }

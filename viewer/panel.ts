@@ -101,7 +101,7 @@ export function panelContent(data: ViewerData, node: ViewerNode, actions: Action
       'to',
     ),
     ...edges(
-      'Reached from',
+      node.kind === 'external' ? 'Opened from' : 'Reached from',
       data.edges.filter(({ to }) => to === node.id),
       'from',
     ),

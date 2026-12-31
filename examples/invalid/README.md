@@ -13,6 +13,7 @@ Each directory is a minimal graph that breaks exactly one rule of the [specifica
 | `id-mismatch` | `id` equals the file name without `.md`. | `nodes/start.md` | `id` | no |
 | `duplicate-id` | An alias differs from the ids of all nodes (`start` is the id of `nodes/start.md`). | `nodes/welcome.md` | `aliases[0]` | no |
 | `unsupported-schema` | `schema` is a supported version. | `flows.yaml` | `schema` | yes |
+| `invalid-start` | `start` names a node of the flow (there is no node `welcome`). | `flows.yaml` | `flows.main.start` | no |
 | `dangling-exit` | `to` names an existing node. | `nodes/start.md` | `exits[0].to` | no |
 | `alias-in-exit` | `to` names a node by its id, not by an alias. | `nodes/start.md` | `exits[0].to` | no |
 | `unknown-flow` | `flow` is defined in `flows.yaml`. | `nodes/start.md` | `flow` | no |
@@ -22,4 +23,6 @@ Each directory is a minimal graph that breaks exactly one rule of the [specifica
 | `image-hash-mismatch` | The name of an image is the SHA-256 of its content. | `nodes/welcome.md` | `states[0].image` | no |
 | `state-without-image` | A state of a screen has an image or a variant. | `nodes/welcome.md` | `states[0].image` | no |
 | `node-without-state` | A screen has at least one state. | `nodes/welcome.md` | `states` | no |
+| `flow-without-start` | A flow with nodes has a `start`. | `flows.yaml` | `flows.main.start` | no |
+| `exit-from-external` | An external node has no exits. | `nodes/website.md` | `exits` | no |
 | `unreferenced-image` | Every file in `images/` is referenced by a state or a variant. | `images/53a185ca6ff4b5758c4b18604568a9a170ff913ad402e6b271da2c467b497fd1.webp` | `-` | no |

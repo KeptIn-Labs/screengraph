@@ -6,3 +6,4 @@ platforms:
 flows:
   sample-flow:
     title: Sample flow
+    start: sample-screen

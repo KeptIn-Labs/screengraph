@@ -1,19 +1,25 @@
 import ELK, { type ElkNode } from 'elkjs/lib/elk.bundled.js';
 import type { ViewerData, ViewerEdge, ViewerImage, ViewerNode, ViewerState } from '../src/viewer-data.js';
-import { kindBadge, statusBadge } from './badges.js';
+import { kindBadge, kindIcon, statusBadge } from './badges.js';
 import { h, svg } from './dom.js';
-
-export interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+import { type Box, curvedEdges, type EdgeItem, edgeLabel, placeLabels, type Point, routedArrow } from './edges.js';
 
 export interface GraphMap {
   element: HTMLElement;
   size: { width: number; height: number };
-  cards: Map<string, { element: HTMLButtonElement; box: Box }>;
+  /** Boxes of the flows that have a card, in the order of the graph. */
+  flows: Map<string, Box>;
+  cards: Map<string, Card & { box: Box }>;
+  /** Draws the edges of the given kinds, or the surroundings of a selected node above all else. */
+  show(kinds: Set<ViewerEdge['kind']>, selected: string | undefined): void;
+}
+
+interface Card {
+  element: HTMLElement;
+  /** Selects the node of the card. */
+  button: HTMLButtonElement;
+  /** Buttons that select the external nodes the card leads to, by the id of the node. */
+  chips: Map<string, HTMLButtonElement>;
 }
 
 /** Set on the root and on each flow, because ELK does not pass the options on. */
@@ -26,15 +32,31 @@ const spacing = {
   'elk.spacing.edgeLabel': '6',
 };
 
+/** What stands on the map: external nodes are chips on the cards that lead to them. */
+export function onMap(data: ViewerData): Pick<ViewerData, 'flows' | 'nodes' | 'edges'> {
+  const nodes = data.nodes.filter(({ kind }) => kind !== 'external');
+  const ids = new Set(nodes.map(({ id }) => id));
+  return {
+    flows: data.flows.filter(({ id }) => nodes.some(({ flow }) => flow === id)),
+    nodes,
+    edges: data.edges.filter(({ from, to }) => ids.has(from) && ids.has(to)),
+  };
+}
+
 /** Draws the graph into `parent`, where the sizes of cards and labels are measured before the layout. */
 export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<GraphMap> {
-  const cards = new Map(data.nodes.map((node) => [node.id, card(node)]));
-  const labels = data.edges.map(edgeLabel);
-  const flows = data.flows.map(({ title }) => h('div', { className: 'flow' }, h('h2', {}, title)));
-  const element = h('div', { className: 'map' }, ...flows, ...labels, ...cards.values());
+  const shown = onMap(data);
+  const starts = new Set(shown.flows.map(({ start }) => start));
+  const cards = new Map(shown.nodes.map((node) => [node.id, card(node, starts.has(node.id), externalTargets(data, node))]));
+  const labels = new Map(shown.edges.map((edge) => [edge, edgeLabel(edge)]));
+  const flows = shown.flows.map(({ title }) => h('div', { className: 'flow' }, h('h2', {}, title)));
+  const cardElements = [...cards.values()].map(({ element }) => element);
+  const element = h('div', { className: 'map' }, ...flows, ...labels.values(), ...cardElements);
   parent.append(element);
 
-  const nodes = alongMainEdges(data);
+  // Only these edges decide where the cards stand, so that side paths do not pull the main path apart.
+  const backbone = backboneEdges(shown.nodes, shown.edges);
+  const nodes = alongEdges(shown.nodes, backbone, starts);
   const position = new Map(nodes.map(({ id }, index) => [id, index]));
   // ELK gets every edge pointing forward, so that it has no cycle to break in a place of its own choice.
   const leadsBack = ({ from, to }: { from: string; to: string }) => position.get(from)! > position.get(to)!;
@@ -50,7 +72,7 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
       'elk.json.shapeCoords': 'ROOT',
       'elk.json.edgeCoords': 'ROOT',
     },
-    children: data.flows.map(({ id }, index) => ({
+    children: shown.flows.map(({ id }, index) => ({
       id: `flow:${id}`,
       layoutOptions: {
         ...spacing,
@@ -60,15 +82,15 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
       },
       children: nodes
         .filter(({ flow }) => flow === id)
-        .map((node) => ({ id: `node:${node.id}`, ...measured(cards.get(node.id)!) })),
+        .map((node) => ({ id: `node:${node.id}`, ...measured(cards.get(node.id)!.element) })),
     })),
-    edges: data.edges.map(({ from, to }, index) => ({
+    edges: backbone.map((edge, index) => ({
       id: `edge:${index}`,
-      sources: [`node:${leadsBack({ from, to }) ? to : from}`],
-      targets: [`node:${leadsBack({ from, to }) ? from : to}`],
-      labels: labels[index]!.hasChildNodes()
+      sources: [`node:${leadsBack(edge) ? edge.to : edge.from}`],
+      targets: [`node:${leadsBack(edge) ? edge.from : edge.to}`],
+      labels: labels.get(edge)!.hasChildNodes()
         ? // ELK does not place a label without a text.
-          [{ text: ' ', ...measured(labels[index]!), layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' } }]
+          [{ text: ' ', ...measured(labels.get(edge)!), layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' } }]
         : [],
     })),
   });
@@ -79,58 +101,109 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
     children.forEach(collect);
   };
   collect(layout);
-  const place = (item: HTMLElement, { x, y }: { x?: number; y?: number }) => {
+  const place = (item: HTMLElement, { x, y }: Partial<Point>) => {
     item.style.left = `${x}px`;
     item.style.top = `${y}px`;
   };
 
-  data.flows.forEach(({ id }, index) => {
+  shown.flows.forEach(({ id }, index) => {
     const box = boxes.get(`flow:${id}`)!;
     place(flows[index]!, box);
     flows[index]!.style.width = `${box.width}px`;
     flows[index]!.style.height = `${box.height}px`;
   });
-  for (const [id, item] of cards) place(item, boxes.get(`node:${id}`)!);
+  const boxOf = (id: string) => boxes.get(`node:${id}`)!;
+  for (const [id, item] of cards) place(item.element, boxOf(id));
+
+  const routed = layout.edges!.map((route, index): EdgeItem => {
+    const edge = backbone[index]!;
+    const label = labels.get(edge)!;
+    const { startPoint, bendPoints = [], endPoint } = route.sections![0]!;
+    const points = [startPoint, ...bendPoints, endPoint];
+    if (route.labels?.[0]) place(label, route.labels[0]);
+    return { edge, label, line: routedArrow(edge, leadsBack(edge) ? points.reverse() : points) };
+  });
+  const others = shown.edges.filter((edge) => !backbone.includes(edge)).map((edge) => ({ edge, label: labels.get(edge)! }));
+  const routeEnds = layout.edges!.flatMap(({ sections }) => [sections![0]!.startPoint, sections![0]!.endPoint]);
+  const items = [...routed, ...curvedEdges(others, boxOf, routeEnds)];
 
   const size = boxes.get('root')!;
-  const lines = svg('svg', { class: 'edges', width: `${size.width}`, height: `${size.height}`, 'aria-hidden': 'true' });
-  layout.edges!.forEach((edge, index) => {
-    const { from, to, kind, status } = data.edges[index]!;
-    const { startPoint, bendPoints = [], endPoint } = edge.sections![0]!;
-    const points = [startPoint, ...bendPoints, endPoint];
-    lines.append(arrow(leadsBack({ from, to }) ? points.reverse() : points, `edge ${kind} ${status}`));
-    if (edge.labels?.[0]) place(labels[index]!, edge.labels[0]);
-  });
+  const lines = svg(
+    'svg',
+    { class: 'edges', width: `${size.width}`, height: `${size.height}`, 'aria-hidden': 'true' },
+    ...items.map(({ line }) => line),
+  );
   flows.at(-1)?.after(lines);
 
   return {
     element,
     size,
-    cards: new Map([...cards].map(([id, item]) => [id, { element: item, box: boxes.get(`node:${id}`)! }])),
+    flows: new Map(shown.flows.map(({ id }) => [id, boxes.get(`flow:${id}`)!])),
+    cards: new Map([...cards].map(([id, item]) => [id, { ...item, box: boxOf(id) }])),
+    show(kinds, selected) {
+      const touches = ({ from, to }: ViewerEdge) => from === selected || to === selected;
+      const related = new Set(data.edges.filter(touches).flatMap(({ from, to }) => [from, to]));
+      element.classList.toggle('focused', selected !== undefined);
+      for (const [id, item] of cards) {
+        item.element.classList.toggle('selected', id === selected);
+        item.element.classList.toggle('related', id === selected || related.has(id));
+        for (const [target, chip] of item.chips) chip.classList.toggle('selected', target === selected);
+      }
+      for (const { edge, line, label } of items) {
+        const visible = touches(edge) || kinds.has(edge.kind);
+        for (const part of [line, label]) {
+          part.toggleAttribute('hidden', !visible);
+          part.classList.toggle('related', touches(edge));
+        }
+      }
+      const visible = items.filter(({ line }) => !line.hasAttribute('hidden'));
+      // The edges of the selected node choose the places of their labels first.
+      visible.sort((a, b) => Number(touches(b.edge)) - Number(touches(a.edge)));
+      placeLabels(visible, [...cards.keys()].map(boxOf));
+    },
   };
 }
 
-/** Nodes in an order in which main edges lead forward, except those that close a cycle. */
-function alongMainEdges({ nodes, edges }: ViewerData): ViewerNode[] {
-  const main = edges.filter(({ kind, from, to }) => kind === 'main' && from !== to);
-  const entries = nodes.filter(({ id }) => !main.some(({ to }) => to === id));
+/** Main edges and, for a node that none of them leads to, one other edge that ties it to the rest. */
+function backboneEdges(nodes: ViewerNode[], edges: ViewerEdge[]): ViewerEdge[] {
+  const main = edges.filter(({ kind }) => kind === 'main');
+  const ties = nodes
+    .filter(({ id }) => !main.some(({ from, to }) => to === id && from !== id))
+    .flatMap(({ id, flow }) => {
+      const incoming = edges.filter(({ from, to, kind }) => to === id && from !== id && kind !== 'back');
+      const sameFlow = incoming.find(({ from }) => nodes.find((node) => node.id === from)!.flow === flow);
+      return sameFlow ?? incoming[0] ?? [];
+    });
+  return [...main, ...ties];
+}
+
+/** Nodes in an order in which the edges lead forward, except those that close a cycle. */
+function alongEdges(nodes: ViewerNode[], edges: ViewerEdge[], starts: Set<string | undefined>): ViewerNode[] {
+  const steps = edges.filter(({ from, to }) => from !== to);
+  const entries = nodes.filter(({ id }) => !steps.some(({ to }) => to === id));
   const visited = new Set<string>();
   const ordered: ViewerNode[] = [];
   const visit = (node: ViewerNode) => {
     if (visited.has(node.id)) return;
     visited.add(node.id);
-    for (const { to } of main.filter(({ from }) => from === node.id)) visit(nodes.find(({ id }) => id === to)!);
+    for (const { to } of steps.filter(({ from }) => from === node.id)) visit(nodes.find(({ id }) => id === to)!);
     ordered.unshift(node);
   };
-  [...entries, ...nodes].forEach(visit);
+  // A cycle is broken where it returns to the start of a flow.
+  [...nodes.filter(({ id }) => starts.has(id)), ...entries, ...nodes].forEach(visit);
   return ordered;
 }
 
-function card(node: ViewerNode): HTMLButtonElement {
+function externalTargets({ nodes, edges }: ViewerData, { id }: ViewerNode): ViewerNode[] {
+  return nodes.filter((node) => node.kind === 'external' && edges.some(({ from, to }) => from === id && to === node.id));
+}
+
+function card(node: ViewerNode, isStart: boolean, externals: ViewerNode[]): Card {
   const hasUi = ['screen', 'dialog', 'system'].includes(node.kind);
-  return h(
+  const button = h(
     'button',
-    { type: 'button', className: `card ${node.kind} ${node.status}` },
+    { type: 'button', className: 'open' },
+    isStart && h('span', { className: 'start' }, 'Start'),
     h('span', { className: 'title' }, node.title),
     h('span', { className: 'badges' }, kindBadge(node.kind), statusBadge(node.status)),
     (node.states.length > 0 || hasUi) &&
@@ -141,6 +214,22 @@ function card(node: ViewerNode): HTMLButtonElement {
         node.states.length === 0 && h('span', { className: 'state' }, screenshot(undefined, '')),
       ),
   );
+  const chips = new Map(
+    externals.map(({ id, title }) => [
+      id,
+      h('button', { type: 'button', className: 'chip', title: `Leads outside the app: ${title}` }, kindIcon('external'), title),
+    ]),
+  );
+  return {
+    element: h(
+      'div',
+      { className: `card ${node.kind} ${node.status}` },
+      button,
+      chips.size > 0 && h('div', { className: 'chips' }, ...chips.values()),
+    ),
+    button,
+    chips,
+  };
 }
 
 export const stateName = ({ title, id }: ViewerState) => title ?? id;
@@ -158,48 +247,4 @@ export function screenshot(image: ViewerImage | undefined, alt: string): HTMLEle
   const scale = Math.min(400 / image.height, 560 / image.width);
   const [width, height] = [Math.round(image.width * scale), Math.round(image.height * scale)];
   return h('img', { src: image.path, alt, width, height, draggable: false });
-}
-
-function edgeLabel({ on, when }: ViewerEdge): HTMLElement {
-  return h(
-    'div',
-    { className: 'edge-label' },
-    on !== undefined && h('span', { className: 'on' }, on),
-    when !== undefined && h('span', { className: 'when' }, when),
-  );
-}
-
-interface Point {
-  x: number;
-  y: number;
-}
-
-/** Line with rounded corners and an arrow head at its end. */
-function arrow(points: Point[], className: string): SVGElement {
-  const end = points.at(-1)!;
-  const before = points.at(-2)!;
-  const length = 14;
-  // Lines run along the axes, but the coordinates have rounding errors.
-  const delta = { x: end.x - before.x, y: end.y - before.y };
-  const step =
-    Math.abs(delta.x) > Math.abs(delta.y) ? { x: Math.sign(delta.x), y: 0 } : { x: 0, y: Math.sign(delta.y) };
-  const base = { x: end.x - step.x * length, y: end.y - step.y * length };
-  const corners = points.slice(1, -1).map((corner, index) => {
-    const towards = (point: Point) => {
-      const distance = Math.hypot(point.x - corner.x, point.y - corner.y);
-      const ratio = distance === 0 ? 0 : Math.min(10, distance / 2) / distance;
-      return `${corner.x + (point.x - corner.x) * ratio} ${corner.y + (point.y - corner.y) * ratio}`;
-    };
-    return `L${towards(points[index]!)}Q${corner.x} ${corner.y} ${towards(points[index + 2]!)}`;
-  });
-  const side = { x: step.y * 6, y: step.x * 6 };
-  return svg(
-    'g',
-    { class: className },
-    svg('path', { class: 'line', d: `M${points[0]!.x} ${points[0]!.y}${corners.join('')}L${base.x} ${base.y}` }),
-    svg('path', {
-      class: 'head',
-      d: `M${end.x} ${end.y}L${base.x + side.x} ${base.y + side.y}L${base.x - side.x} ${base.y - side.y}z`,
-    }),
-  );
 }

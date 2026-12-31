@@ -32,7 +32,7 @@ A fresh copy of the template contains a sample. When you add the first real node
 7. Commit to a new branch and open a pull request, unless you were told otherwise. Without a remote repository, stop after the commit.
 8. In the pull request, mention the remaining warnings and list every screen you could not capture, every value you did not know and every open question. Without a pull request, put this in your final report.
 
-`npm run check` runs `validate` (each file on its own), `lint` (the files together) and `build` (writes `dist/index.html`). Run `npm install` first if `node_modules/` or `package-lock.json` is missing.
+`npm run check` runs `validate` (each file on its own, and the start of each flow), `lint` (the files together) and `build` (writes `dist/index.html`). Run `npm install` first if `node_modules/` or `package-lock.json` is missing.
 
 ### When you get screenshots instead of the app
 
@@ -46,7 +46,7 @@ Somebody may give you screenshots and neither the code nor a running app. Then t
 ### When you update an existing graph
 
 - When you retake screenshots from a newer commit of the app, update `commit` of the platform in `flows.yaml`.
-- When you rename a node, rename its file, change `id`, add the old id to `aliases` and change every `to` that names it.
+- When you rename a node, rename its file, change `id`, add the old id to `aliases` and change every `to` and `start` that names it.
 - When a screen is no longer in the app, set its status to `deprecated`.
 
 ## Honesty
@@ -76,6 +76,7 @@ flows:
   onboarding:
     title: Onboarding
     description: From the first launch to the list of parcels.
+    start: sign-in
 ```
 
 | Field | Required | Value |
@@ -90,8 +91,9 @@ flows:
 | `flows` | yes | at least one, by id |
 | `flows.<id>.title` | yes | name of the flow for people |
 | `flows.<id>.description` | no | what the flow is for |
+| `flows.<id>.start` | no | id of the node where the flow starts; the node belongs to this flow. Set it for every flow that has nodes |
 
-A flow covers one goal of the user, from the screen where they start to the one where they reach it. Name it after the goal: `Change the password`.
+A flow covers one goal of the user, from the screen where they start to the one where they reach it. Name it after the goal: `Change the password`. The map opens at the start of the first flow, so put the flow a reader should see first at the top.
 
 ## `nodes/<id>.md`
 
@@ -163,7 +165,7 @@ The title is the name of the screen in the app. When the heading changes with th
 | `depends_on` | no | feature flags, Remote Config keys and APIs the node depends on; use the same identifier in every node |
 | `links` | no | related pages: `title` and `url` (both required, `http://` or `https://`) |
 | `states` | no | see below; `screen`, `dialog` and `system` should have at least one, `gate` and `external` need none |
-| `exits` | no | edges that leave the node, see below |
+| `exits` | no | edges that leave the node, see below; an `external` node has none, because the user returns to the screen they left |
 | `meta` | no | map for anything else you need; the tools ignore it |
 
 ### State fields

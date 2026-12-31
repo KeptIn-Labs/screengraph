@@ -59,6 +59,7 @@ flows:
   onboarding:
     title: Onboarding
     description: From the first launch to the list of parcels.
+    start: sign-in
 ```
 
 | Field | Type | Required or default | Allowed values | Meaning |
@@ -73,6 +74,9 @@ flows:
 | `flows` | map | required | at least one entry; keys are flow ids | Flows of the app. |
 | `flows.<id>.title` | text | required | any | Name of the flow for people. |
 | `flows.<id>.description` | text | optional | any | What the flow is for. |
+| `flows.<id>.start` | id | optional | id of a node of this flow, never an alias | Node where the flow starts. |
+
+A flow that has nodes should have a `start`. The order of `flows` matters to the viewer: it opens the map at the start of the first one.
 
 A platform with no known field is written as `ios: {}`.
 
@@ -125,7 +129,7 @@ The form keeps the email after a failed attempt.
 | `links[].url` | text | required | starts with `http://` or `https://` | Address of the page. |
 | `meta` | map | optional | anything | Free data for the graph's own use. The tools ignore it. |
 | `states` | list | optional | see [State fields](#state-fields) | States the node can be seen in. |
-| `exits` | list | optional | see [Edge fields](#edge-fields) | Edges that leave the node. |
+| `exits` | list | optional | see [Edge fields](#edge-fields) | Edges that leave the node. An `external` node has none. |
 
 Use the same identifier in `depends_on` of every node that depends on the same thing.
 
@@ -140,6 +144,8 @@ Use the same identifier in `depends_on` of every node that depends on the same t
 | `external` | A place outside the app, such as a website. |
 
 Nodes of kind `screen`, `dialog` and `system` should have at least one state, and each of their states an image or a variant. Nodes of kind `gate` and `external` need neither.
+
+A node of kind `external` has no `exits`. From a place outside the app, the user returns to the screen they left, so an exit would say nothing new. Tools ignore such exits.
 
 ### Node statuses
 
@@ -191,4 +197,4 @@ An edge is `verified` only when the transition was observed in the running app. 
 
 ## JSON Schema
 
-[`schema/flows.schema.json`](../schema/flows.schema.json) describes `flows.yaml` and [`schema/node.schema.json`](../schema/node.schema.json) the header of a node file, both in JSON Schema draft 2020-12. They cover each file on its own. Rules that need more than one file, such as an edge leading to an existing node or an image name matching its content, are stated only here.
+[`schema/flows.schema.json`](../schema/flows.schema.json) describes `flows.yaml` and [`schema/node.schema.json`](../schema/node.schema.json) the header of a node file, both in JSON Schema draft 2020-12. They cover each file on its own. Rules that need more than one file, such as an edge leading to an existing node, the start of a flow or an image name matching its content, are stated only here.

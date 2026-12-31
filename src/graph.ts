@@ -9,7 +9,7 @@ export interface Flows {
   app: string;
   platforms: Record<string, { title?: string; commit?: string }>;
   conditions?: Record<string, string>;
-  flows: Record<string, { title: string }>;
+  flows: Record<string, { title: string; start?: string }>;
 }
 
 /** Header of a node file as far as the commands read it; the full definition is in `schema/`. */

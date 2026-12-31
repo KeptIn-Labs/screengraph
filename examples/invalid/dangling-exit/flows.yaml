@@ -5,3 +5,4 @@ platforms:
 flows:
   main:
     title: Main
+    start: start

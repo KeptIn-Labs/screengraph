@@ -4,7 +4,7 @@ Screen-flow docs your coding agent maintains.
 
 screengraph is a declarative, git-versioned format for documenting the screen flows of an app: screenshots are nodes, transitions between them are edges. A coding agent keeps the files up to date, a person reads the result.
 
-![The viewer showing the whole graph of the example app](assets/viewer.png)
+![The viewer showing the main path of the example app from its start](assets/viewer.png)
 
 > **Status:** v0 is in development. The format, its JSON Schemas, an example, the command-line tool, the viewer and a template of a graph repository are here.
 
@@ -77,7 +77,7 @@ npx screengraph validate
 npx screengraph lint
 ```
 
-- `validate` checks that each file is well-formed: YAML, fields, values and unique ids.
+- `validate` checks that each file is well-formed: YAML, fields, values and unique ids. It also checks that each flow starts at one of its own nodes.
 - `lint` checks that the files fit together and that the images are there. It runs `validate` first and stops there when that finds errors.
 
 Both check the graph in the current directory; `--dir <path>` checks another one. `lint` works with and without the images fetched from Git LFS.
@@ -116,6 +116,7 @@ The line is left out when the field is not in the file. The field is `-` when th
 | `id-mismatch` | `validate` | error | The id of a node differs from its file name. |
 | `duplicate-id` | `validate` | error | Two nodes, aliases or states of a node have the same id. |
 | `unsupported-schema` | `validate` | error | The version in `schema` is not supported. |
+| `invalid-start` | `validate` | error | The `start` of a flow is not a node, or is a node of another flow. |
 | `dangling-exit` | `lint` | error | An edge leads to a node that does not exist. |
 | `alias-in-exit` | `lint` | error | An edge names a node by its alias. |
 | `unknown-flow` | `lint` | error | The flow of a node is not in `flows.yaml`. |
@@ -126,11 +127,13 @@ The line is left out when the field is not in the file. The field is `-` when th
 | `node-without-state` | `lint` | warning | A screen, dialog or system node has no state. |
 | `state-without-image` | `lint` | warning | A state of such a node has neither an image nor a variant. |
 | `unreferenced-image` | `lint` | warning | No state or variant references a file in `images/`. |
+| `flow-without-start` | `lint` | warning | A flow has nodes but no `start`. |
+| `exit-from-external` | `lint` | warning | An external node has exits. |
 | `lfs-pointer` | `build` | warning | An image is still a Git LFS pointer. |
 
 ### Build the viewer
 
-`build` turns the graph into a static website: one map of all nodes with their screenshots, and a panel with the details of the selected node.
+`build` turns the graph into a static website: one map of the nodes with their screenshots, and a panel with the details of the selected node.
 
 ```bash
 npx screengraph build
@@ -150,11 +153,18 @@ The output needs no server and makes no network request: open `index.html` from 
 
 `build` runs `validate` first and stops there when that finds errors. Then it reports what the map cannot show: an edge that leads to no node is left out (`dangling-exit`, `alias-in-exit`), and a state without a usable image is drawn as "No screenshot" (`state-without-image`, `node-without-state`, `missing-image-file`, `lfs-pointer`). These are warnings. With `--strict` they are errors, nothing is written and the exit code is `1`. A node with the status `draft` may lack images under `--strict` too, but the images it references must exist.
 
-`build` does not run the other checks of `lint`.
+`build` does not run the other checks of `lint`. Exits of an external node are left out without a warning.
+
+#### Read the map
+
+- **Main path.** The map opens at the start of the first flow and draws only `main` edges. The switches in the legend show and hide each kind of edge; the number next to a kind is how many such edges the map can draw. Nothing moves when you use them.
+- **One node.** Selecting a node draws all edges to and from it, whatever the switches say, and dims the nodes it is not connected to. Closing the panel or pressing Escape brings the previous view back.
+- **Flows.** The buttons at the top move the map to the start of a flow, which is marked "Start". A flow without `start` is shown whole. **Fit** shows the whole map.
+- **Places outside the app.** An `external` node is not on the map. Each card with an exit to it has a button with its title, which opens its details and the list of screens it is opened from.
 
 #### Link to a node
 
-Selecting a node puts it in the address. `index.html#node=<id>` opens the map with that node selected; an alias works in place of the id.
+Selecting a node puts it in the address. `index.html#node=<id>` opens the map with that node selected, or the details of an external one; an alias works in place of the id.
 
 ![The viewer with the detail panel of a node open](assets/viewer-panel.png)
 

@@ -56,6 +56,7 @@ test('build --strict accepts examples/parcel', () => {
 
   const data = dataOf(join(cwd, 'dist'));
   assert.equal(data.app, 'Parcel');
+  assert.deepEqual(Object.values(data.flows).map(({ start }) => start), ['session-check', 'parcel-list']);
   const list = data.nodes.find(({ id }) => id === 'parcel-list');
   assert.deepEqual(list.states[1], {
     id: 'with-parcels',
@@ -146,6 +147,16 @@ test('an edge that leads to no node is left out', () => {
   const { cwd, lines } = build(dir);
   assert.equal(lines.at(-1), 'build: OK (2 nodes, 1 edge) -> dist/index.html');
   assert.deepEqual(dataOf(join(cwd, 'dist')).edges, [{ from: 'a', to: 'b', kind: 'main', status: 'inferred' }]);
+});
+
+test('exits of an external node are left out without a finding', () => {
+  const dir = graph({
+    'nodes/a.md': node('a', 'exits:\n  - to: website\n').replace('screen', 'gate'),
+    'nodes/website.md': node('website', 'exits:\n  - to: a\n').replace('screen', 'external'),
+  });
+  const { cwd, lines } = build(dir, '--strict');
+  assert.equal(lines.length, 1);
+  assert.deepEqual(dataOf(join(cwd, 'dist')).edges, [{ from: 'a', to: 'website', kind: 'main', status: 'inferred' }]);
 });
 
 test('build prints the validate findings and writes nothing for an invalid graph', () => {

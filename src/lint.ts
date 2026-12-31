@@ -95,6 +95,15 @@ export function lint(graph: Graph): Finding[] {
       });
     });
 
+    if (data.kind === 'external' && data.exits?.length) {
+      add(
+        'warning',
+        'exit-from-external',
+        ['exits'],
+        'an external node has no exits; the user returns to the screen they left',
+        'remove exits from the node',
+      );
+    }
     data.exits?.forEach(({ to, when }, index) => {
       const path = ['exits', index, 'to'];
       const aliasOf = aliases.get(to);
@@ -114,6 +123,17 @@ export function lint(graph: Graph): Finding[] {
   };
 
   graph.nodes.forEach(lintNode);
+  for (const [id, { start }] of Object.entries(flows.flows)) {
+    if (start !== undefined || !graph.nodes.some(({ data }) => data.flow === id)) continue;
+    findings.push({
+      file: graph.flows!.path,
+      level: 'warning',
+      code: 'flow-without-start',
+      field: fieldName(['flows', id, 'start']),
+      problem: 'the flow has nodes but no start',
+      fix: 'add start with the id of the node where the flow begins',
+    });
+  }
   for (const image of images) {
     if (referencedImages.has(image)) continue;
     findings.push({
