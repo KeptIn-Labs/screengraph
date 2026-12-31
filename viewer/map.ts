@@ -127,7 +127,7 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
   });
   const others = shown.edges.filter((edge) => !backbone.includes(edge)).map((edge) => ({ edge, label: labels.get(edge)! }));
   const routeEnds = layout.edges!.flatMap(({ sections }) => [sections![0]!.startPoint, sections![0]!.endPoint]);
-  const items = [...routed, ...curvedEdges(others, boxOf, routeEnds)];
+  const items = [...routed, ...curvedEdges(others, boxOf, [...cards.keys()].map(boxOf), routeEnds)];
 
   const size = boxes.get('root')!;
   const lines = svg(

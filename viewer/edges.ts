@@ -75,12 +75,52 @@ export function routedArrow(edge: ViewerEdge, points: Point[]): SVGGElement {
   return arrow(edge, `M${points[0]!.x} ${points[0]!.y}${corners.join('')}L`, end, step);
 }
 
-/** Draws edges as curves between cards that already have their places; `taken` are ends of other edges. */
+const SPOTS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9];
+
+/**
+ * Way from `start` to `end` along a lane above or below the cards between them; `direction` is 1 to the right and -1 to
+ * the left. `lanes` are the ways found before, which the new one keeps clear of and is added to.
+ */
+export function detour(start: Point, end: Point, direction: number, cards: Box[], lanes: Box[]): Point[] {
+  const turn = 26 + (lanes.length % 4) * 6;
+  const [left, right] = [start.x + direction * turn, end.x - direction * turn];
+  const lineBox = (a: Point, b: Point): Box => ({
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    width: Math.abs(a.x - b.x),
+    height: Math.abs(a.y - b.y),
+  });
+  const ways = cards
+    .filter(({ x, width }) => x < Math.max(left, right) && x + width > Math.min(left, right))
+    .flatMap(({ y, height }) => [16, 26, 36].flatMap((gap) => [y - gap, y + height + gap]))
+    .map((y) => {
+      const points = [start, { x: left, y: start.y }, { x: left, y }, { x: right, y }, { x: right, y: end.y }, end];
+      const lines = points.slice(1).map((point, index) => lineBox(points[index]!, point));
+      const lane = lines[2]!;
+      return {
+        points,
+        lane,
+        hidden: lines.reduce((sum, line) => sum + cards.filter((card) => overlap(line, card)).length, 0),
+        shared: lanes.filter((other) => overlap({ ...lane, y: y - 10, height: 20 }, other)).length,
+        length: Math.abs(y - start.y) + Math.abs(y - end.y),
+      };
+    });
+  const best = ways.reduce((a, b) => ((b.hidden - a.hidden || b.shared - a.shared || b.length - a.length) < 0 ? b : a));
+  lanes.push(best.lane);
+  return best.points;
+}
+
+/**
+ * Draws edges between `cards` that already have their places: as curves, or around the cards that a curve would run
+ * behind. `taken` are ends of other edges.
+ */
 export function curvedEdges(
   edges: { edge: ViewerEdge; label: HTMLElement }[],
   boxOf: (id: string) => Box,
+  cards: Box[],
   taken: Point[],
 ): EdgeItem[] {
+  const lanes: Box[] = [];
   // Ends on the same side of a card share the lower part of that side, in the order of the cards they lead to.
   const sides = new Map<string, { y: number; end: object }[]>();
   const attach = (id: string, right: boolean, other: Box) => {
@@ -128,11 +168,22 @@ export function curvedEdges(
       return { x: mix(start.x, leave, arrive, base.x), y: mix(start.y, start.y, base.y, base.y) };
     };
     label.classList.add('floating');
+    const behind = Array.from({ length: 49 }, (_, index) => ({ ...at((index + 1) / 50), width: 0, height: 0 }));
+    if ((forward || backward) && behind.some((point) => cards.some((card) => overlap(point, card)))) {
+      const points = detour(start, end, enter.x, cards, lanes);
+      const [from, to] = [points[2]!, points[3]!];
+      return {
+        edge,
+        label,
+        line: routedArrow(edge, points),
+        labelSpots: SPOTS.map((t) => ({ x: from.x + (to.x - from.x) * t, y: from.y })),
+      };
+    }
     return {
       edge,
       label,
       line: arrow(edge, `M${start.x} ${start.y}C${leave} ${start.y} ${arrive} ${end.y}`, end, enter),
-      labelSpots: [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9].map(at),
+      labelSpots: SPOTS.map(at),
     };
   });
 }

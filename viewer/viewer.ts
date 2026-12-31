@@ -3,15 +3,13 @@ import type { ViewerData, ViewerEdge } from '../src/viewer-data.js';
 import { legend } from './badges.js';
 import { h } from './dom.js';
 import { union } from './edges.js';
+import { flowFrame } from './framing.js';
 import { drawMap, type GraphMap, onMap } from './map.js';
 import { panelContent } from './panel.js';
 import { View } from './view.js';
 
 const data: ViewerData = JSON.parse(document.getElementById('graph')!.textContent!);
 const { flows, edges } = onMap(data);
-
-/** Smallest scale in which titles are legible and screenshots recognisable. */
-const READABLE = 0.7;
 
 /** Kinds of edges that are drawn without a selected node; the legend changes them. */
 const drawnKinds = new Set<ViewerEdge['kind']>(['main']);
@@ -105,24 +103,10 @@ function show(): void {
   panel.querySelector('h2')!.focus({ preventScroll: true });
 }
 
-/** Moves the map to the start of a flow and as many of its next steps as fit in a readable size. */
 function showFlow(id: string): void {
-  const start = flows.find((flow) => flow.id === id)!.start;
-  const card = map.cards.get(start ?? '');
-  if (!card) return view.center(map.flows.get(id)!);
-  let box = card.box;
-  const path = [start];
-  for (const step of path) {
-    for (const { from, to, kind } of edges) {
-      if (from !== step || kind !== 'main' || path.includes(to)) continue;
-      const wider = union(box, map.cards.get(to)!.box);
-      if (view.scaleOf(wider) < READABLE) continue;
-      box = wider;
-      path.push(to);
-    }
-  }
-  // When no next step fits, the smaller scale leaves room for a part of it.
-  view.center(box, path.length > 1 ? 1 : READABLE);
+  const { start } = flows.find((flow) => flow.id === id)!;
+  const { box, maxScale } = flowFrame(start, map.flows.get(id)!, map.cards, edges, (candidate) => view.scaleOf(candidate));
+  view.center(box, maxScale);
 }
 
 function openFlow(id: string): void {
