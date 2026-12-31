@@ -351,7 +351,7 @@ code {
   transform: scale(var(--title-scale));
   transform-origin: 0 0;
   visibility: hidden;
-  pointer-events: none;
+  cursor: pointer;
 }
 
 .far-title .start {

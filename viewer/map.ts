@@ -276,7 +276,13 @@ function card(node: ViewerNode, isStart: boolean, externals: ViewerNode[]): Card
         count > 1 && h('span', { className: 'count' }, `${node.states.indexOf(cover!) + 1} of ${count} states`),
       ),
   );
-  const farTitle = h('span', { className: 'far-title' }, isStart && h('span', { className: 'start' }, 'Start'), node.title);
+  // It may stand next to the button, so it passes its clicks on.
+  const farTitle = h(
+    'span',
+    { className: 'far-title', onclick: () => button.click() },
+    isStart && h('span', { className: 'start' }, 'Start'),
+    node.title,
+  );
   // The button has the same title for a screen reader.
   farTitle.setAttribute('aria-hidden', 'true');
   const chips = new Map(
