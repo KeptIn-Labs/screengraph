@@ -21,5 +21,3 @@ export function svg<K extends keyof SVGElementTagNameMap>(
   element.append(...children);
   return element;
 }
-
-export const capitalize = (text: string) => text[0]!.toUpperCase() + text.slice(1);

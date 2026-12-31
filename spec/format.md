@@ -48,6 +48,7 @@ images/*.webp filter=lfs diff=lfs merge=lfs -text
 ```yaml
 schema: 1
 app: Parcel
+language: en
 platforms:
   ios:
     title: iOS
@@ -66,6 +67,7 @@ flows:
 |---|---|---|---|---|
 | `schema` | integer | required | `1` | Version of the format the repository uses. |
 | `app` | text | required | any | Name of the app. |
+| `language` | text | optional | a BCP 47 tag, such as `cs` or `pt-BR` | Language of the texts in the graph. The viewer uses it for its own labels when it has them in that language, and English otherwise. |
 | `platforms` | map | required | at least one entry; keys are platform ids | Platforms the graph covers. |
 | `platforms.<id>.title` | text | optional | any | Name of the platform for people. |
 | `platforms.<id>.repository` | text | optional | any, usually a URL | Where the code of the app for this platform lives. |

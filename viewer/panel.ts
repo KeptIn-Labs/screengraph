@@ -1,7 +1,8 @@
 import type { ViewerData, ViewerEdge, ViewerImage, ViewerNode, ViewerState } from '../src/viewer-data.js';
-import { edgeKinds, edgeSample, kindBadge, kindIcon, statusBadge } from './badges.js';
-import { capitalize, h } from './dom.js';
+import { edgeSample, kindBadge, kindIcon, statusBadge } from './badges.js';
+import { h } from './dom.js';
 import { coverState } from './framing.js';
+import { labels } from './labels.js';
 import { screenshot, stateLabel, stateName } from './map.js';
 import { exitsByKind } from './walk.js';
 
@@ -19,7 +20,7 @@ export function panelContent(data: ViewerData, node: ViewerNode, actions: Action
   const platformTitle = (id: string) => data.platforms.find((platform) => platform.id === id)?.title ?? id;
 
   const close = h('button', { type: 'button', className: 'close', onclick: actions.close }, '×');
-  close.setAttribute('aria-label', 'Close panel');
+  close.setAttribute('aria-label', labels.closePanel);
 
   const field = (name: string, ...values: (Node | string)[]) =>
     values.length === 0 ? [] : [h('dt', {}, name), h('dd', {}, ...values)];
@@ -38,7 +39,7 @@ export function panelContent(data: ViewerData, node: ViewerNode, actions: Action
         { className: 'end' },
         end === 'from' && edgeSample(edge.kind, edge.status),
         h('strong', {}, ...(isExit ? [edge.on] : target)),
-        edge.status === 'inferred' && statusBadge(edge.status),
+        edge.status === 'verified' && statusBadge(edge.status),
       ),
       isExit ? h('span', { className: 'end' }, '→ ', ...target) : edge.on !== undefined && h('span', {}, edge.on),
       edge.when !== undefined && h('span', { className: 'when' }, edge.when),
@@ -50,39 +51,45 @@ export function panelContent(data: ViewerData, node: ViewerNode, actions: Action
     h(
       'header',
       {},
-      actions.back && h('button', { type: 'button', className: 'back-step', onclick: actions.back }, '← Back'),
+      actions.back && h('button', { type: 'button', className: 'back-step', onclick: actions.back }, `← ${labels.back}`),
       h('h2', { tabIndex: -1 }, node.title),
       close,
     ),
     h('div', { className: 'badges' }, kindBadge(node.kind), statusBadge(node.status)),
-    ...section(`States (${node.states.length})`, states(node, platformTitle)),
+    ...section(`${labels.states} (${node.states.length})`, states(node, platformTitle)),
     ...section(
-      `Leads to (${data.edges.filter(({ from }) => from === node.id).length})`,
+      `${labels.leadsTo} (${data.edges.filter(({ from }) => from === node.id).length})`,
       exitsByKind(data.edges, node.id).map(({ kind, exits }) =>
         h(
           'div',
           { className: 'exits' },
-          h('h4', {}, edgeSample(kind, 'verified'), capitalize(kind), h('span', { className: 'meaning' }, edgeKinds[kind])),
+          h(
+            'h4',
+            {},
+            edgeSample(kind, 'verified'),
+            labels.edgeKinds[kind].name,
+            h('span', { className: 'meaning' }, labels.edgeKinds[kind].meaning),
+          ),
           ...exits.map((edge) => step(edge, 'to')),
         ),
       ),
     ),
     ...section(
-      `${node.kind === 'external' ? 'Opened from' : 'Reached from'} (${entries.length})`,
+      `${node.kind === 'external' ? labels.openedFrom : labels.reachedFrom} (${entries.length})`,
       entries.map((edge) => step(edge, 'from')),
     ),
-    ...section('Details', [
+    ...section(labels.details, [
       ...(node.description ? [h('div', { className: 'description', innerHTML: node.description })] : []),
       h(
         'dl',
         {},
-        ...field('Id', h('code', {}, node.id)),
-        ...field('Flow', data.flows.find(({ id }) => id === node.flow)!.title),
-        ...field('Visibility', capitalize(node.visibility)),
-        ...field('Owner', ...(node.owner ? [node.owner] : [])),
-        ...field('Depends on', ...lines(node.dependsOn.map((dependency) => h('code', {}, dependency)))),
+        ...field(labels.id, h('code', {}, node.id)),
+        ...field(labels.flow, data.flows.find(({ id }) => id === node.flow)!.title),
+        ...field(labels.visibility, labels.visibilities[node.visibility]),
+        ...field(labels.owner, ...(node.owner ? [node.owner] : [])),
+        ...field(labels.dependsOn, ...lines(node.dependsOn.map((dependency) => h('code', {}, dependency)))),
         ...field(
-          'Source',
+          labels.source,
           ...node.source.map(({ file, preview, platform }) =>
             h(
               'div',
@@ -92,13 +99,13 @@ export function panelContent(data: ViewerData, node: ViewerNode, actions: Action
                 h(
                   'div',
                   { className: 'meaning' },
-                  [platform && platformTitle(platform), preview && `preview “${preview}”`].filter(Boolean).join(', '),
+                  [platform && platformTitle(platform), preview && labels.preview(preview)].filter(Boolean).join(', '),
                 ),
             ),
           ),
         ),
         ...field(
-          'Links',
+          labels.links,
           ...lines(node.links.map(({ title, url }) => h('a', { href: url, target: '_blank', rel: 'noreferrer' }, title))),
         ),
       ),
@@ -112,29 +119,35 @@ function states(node: ViewerNode, platformTitle: (id: string) => string): HTMLEl
   if (!first) return [];
   const chosen = h('div', {});
   const buttons = node.states.map((state) =>
-    h('button', { type: 'button', className: 'chip', onclick: () => choose(state) }, stateName(state)),
+    h('button', { type: 'button', className: 'chip', onclick: () => choose(state) }, stateName(node, state)),
   );
   const choose = (state: ViewerState) => {
     buttons.forEach((button, index) => button.setAttribute('aria-pressed', `${node.states[index] === state}`));
-    const [name, ...when] = stateLabel(state);
+    // In a row that scrolls, this also uncovers the next buttons.
+    buttons[node.states.indexOf(state)]!.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const name = stateName(node, state) ?? node.title;
     chosen.replaceChildren(
       // The pressed button already says the name.
-      h('div', { className: 'state-label' }, ...(buttons.length > 1 ? when : [name, ...when])),
+      h('div', { className: 'state-label' }, ...stateLabel(node, state).slice(buttons.length > 1 ? 1 : 0)),
       h(
         'div',
         { className: 'shots' },
         // A state without an image of its own shows its first variant on the card, which is listed here anyway.
         (state.variants.length === 0 || state.image?.path !== state.variants[0]!.image?.path) &&
-          figure(state.image, stateName(state), ''),
+          figure(state.image, name, ''),
         ...state.variants.map(({ platform, locale, theme, image }) => {
-          const label = [platform && platformTitle(platform), locale, theme && `${theme} theme`].filter(Boolean).join(', ');
-          return figure(image, `${stateName(state)}, ${label}`, label);
+          const label = [platform && platformTitle(platform), locale, theme && labels.themes[theme]].filter(Boolean).join(', ');
+          return figure(image, `${name}, ${label}`, label);
         }),
       ),
     );
   };
   choose(first);
-  return buttons.length > 1 ? [h('div', { className: 'pick' }, ...buttons), chosen] : [chosen];
+  if (buttons.length === 1) return [chosen];
+  const pick = h('div', { className: 'pick' }, ...buttons);
+  // Many buttons stay in one row, so that the screenshot and the exits do not move down.
+  pick.classList.toggle('row', buttons.length > 4);
+  return [pick, chosen];
 }
 
 function section(title: string, items: HTMLElement[]): HTMLElement[] {
@@ -146,7 +159,7 @@ function figure(image: ViewerImage | undefined, alt: string, label: string): HTM
   return h(
     'figure',
     {},
-    image ? h('a', { href: image.path, target: '_blank', title: 'Open at full size' }, shot) : shot,
+    image ? h('a', { href: image.path, target: '_blank', title: labels.openFullSize }, shot) : shot,
     label !== '' && h('figcaption', {}, label),
   );
 }

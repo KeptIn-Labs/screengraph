@@ -1,5 +1,6 @@
 schema: 1
 app: Parcel
+language: en
 platforms:
   ios:
     title: iOS

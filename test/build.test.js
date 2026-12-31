@@ -139,6 +139,16 @@ test('a draft may lack images under --strict, also when its status is left out',
   assert.equal(status, 0);
 });
 
+test('the viewer uses the language of the graph when it has labels in it, and English otherwise', () => {
+  const languageOf = (line) => {
+    const { cwd } = build(graph({ 'flows.yaml': FLOWS.replace('app: Test\n', `app: Test\n${line}`), 'nodes/a.md': node('a') }));
+    const [, page] = /<html lang="(.*?)">/.exec(readFileSync(join(cwd, 'dist/index.html'), 'utf8'));
+    assert.equal(dataOf(join(cwd, 'dist')).language, page);
+    return page;
+  };
+  assert.deepEqual(['', 'language: cs\n', 'language: CS-cz\n', 'language: x-internal\n'].map(languageOf), ['en', 'cs', 'cs', 'en']);
+});
+
 test('an edge that leads to no node is left out', () => {
   const dir = graph({
     'nodes/a.md': node('a', 'aliases:\n  - old\nexits:\n  - to: b\n  - to: old\n  - to: nowhere\n').replace('screen', 'gate'),

@@ -4,7 +4,7 @@ import MarkdownIt from 'markdown-it';
 import { fieldName, type FieldPath, type Finding } from './findings.js';
 import { CannotRunError, type Graph, lfsPointerHash, listFiles, type NodeFile } from './graph.js';
 import { lint } from './lint.js';
-import type { ViewerData, ViewerImage, ViewerNode } from './viewer-data.js';
+import { type ViewerData, type ViewerImage, viewerLanguage, type ViewerNode } from './viewer-data.js';
 
 const missingImage = new Set(['state-without-image', 'node-without-state']);
 const reported = new Set(['dangling-exit', 'alias-in-exit', 'missing-image-file', ...missingImage]);
@@ -46,7 +46,7 @@ function lfsPointers(graph: Graph, node: NodeFile): Finding[] {
 }
 
 export function viewerData(graph: Graph): ViewerData {
-  const { app, platforms, conditions = {}, flows } = graph.flows!.data;
+  const { app, language = 'en', platforms, conditions = {}, flows } = graph.flows!.data;
   const files = new Set(listFiles(graph.dir, 'images').map((name) => `images/${name}`));
   const ids = new Set(graph.nodes.map(({ data }) => data.id));
   const condition = (when: string | undefined) => (when !== undefined && Object.hasOwn(conditions, when) ? conditions[when] : when);
@@ -84,6 +84,7 @@ export function viewerData(graph: Graph): ViewerData {
   const used = new Set(nodes.map(({ flow }) => flow));
   return {
     app,
+    language: viewerLanguage(language) ?? 'en',
     platforms: Object.entries(platforms).map(([id, { title = id, commit }]) => ({ id, title, commit })),
     flows: [
       ...Object.entries(flows).map(([id, { title, start }]) => ({ id, title, start })),
@@ -151,7 +152,7 @@ export function writeSite(graph: Graph, data: ViewerData, out: string): void {
 function page(data: ViewerData): string {
   // The data is inside the page because a page opened from disk cannot fetch a file next to it.
   return `<!doctype html>
-<html lang="en">
+<html lang="${data.language}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

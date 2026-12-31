@@ -116,6 +116,7 @@ The line is left out when the field is not in the file. The field is `-` when th
 | `id-mismatch` | `validate` | error | The id of a node differs from its file name. |
 | `duplicate-id` | `validate` | error | Two nodes, aliases or states of a node have the same id. |
 | `unsupported-schema` | `validate` | error | The version in `schema` is not supported. |
+| `invalid-language` | `validate` | error | `language` is not a well-formed BCP 47 tag. |
 | `invalid-start` | `validate` | error | The `start` of a flow is not a node, or is a node of another flow. |
 | `dangling-exit` | `lint` | error | An edge leads to a node that does not exist. |
 | `alias-in-exit` | `lint` | error | An edge names a node by its alias. |
@@ -129,6 +130,7 @@ The line is left out when the field is not in the file. The field is `-` when th
 | `unreferenced-image` | `lint` | warning | No state or variant references a file in `images/`. |
 | `flow-without-start` | `lint` | warning | A flow has nodes but no `start`. |
 | `exit-from-external` | `lint` | warning | An external node has exits. |
+| `unsupported-language` | `lint` | warning | The viewer has no labels in the language of the graph and uses English. |
 | `lfs-pointer` | `build` | warning | An image is still a Git LFS pointer. |
 
 ### Build the viewer
@@ -155,13 +157,17 @@ The output needs no server and makes no network request: open `index.html` from 
 
 `build` does not run the other checks of `lint`. Exits of an external node are left out without a warning.
 
+The viewer has its own labels in English and Czech. It uses the `language` of `flows.yaml` when it is one of them, and English otherwise. Texts of the graph are never translated.
+
 #### Read the map
 
-- **Main path.** The map opens at the start of the first flow and draws only `main` edges. The switches in the legend, which is closed at first, show and hide each kind of edge; the number next to a kind is how many such edges the map can draw. Nothing moves when you use them.
-- **Cards.** A card shows the first state of its node that has a screenshot, and how many states there are, such as "1 of 6 states". The details of the node list all of them.
-- **Zoomed out.** Titles keep a readable size. The labels of edges are hidden until you zoom in or select a node they belong to. When the map is so small that titles would cover each other, the titles of the flows and the "Start" marks stand in their place.
+- **Main path.** The map opens at the start of the first flow and the next two nodes of its main path, and draws only `main` edges. The switches in the legend, which is closed at first, show and hide each kind of edge; the number next to a kind is how many such edges the map can draw. Nothing moves when you use them.
+- **Cards.** A card shows the first state of its node that has a screenshot, and how many states there are, such as "1 of 6 states". The details of the node list all of them. The dot next to the title is the status of the node; point at it to read its name, or see the legend. The kind is named only when it is not a screen. A node without any screenshot is a small card that says so.
+- **Labels of edges.** A label is drawn when both ends of its edge are in the window. While a node is selected there are none: the panel lists the same texts.
+- **Zoomed out.** Titles keep a readable size, and the labels of edges are hidden until you zoom in. When the map is so small that titles would cover each other, the titles of the flows and the "Start" marks stand in their place.
 - **One node.** Selecting a node draws all edges to and from it, whatever the switches say, and dims the nodes it is not connected to. Closing the panel or pressing Escape brings the previous view back.
-- **Flows.** The buttons at the top move the map to the start of a flow, which is marked "Start". A flow without `start` is shown whole. **Fit** shows the whole map.
+- **Flows.** The buttons at the top move the map to the start of a flow, which is marked "Start"; on a phone they are one menu. The highlighted one is the flow of the selected node or, when none is selected, the flow in the middle of the window. A flow without `start` is shown whole. **Fit** shows the whole map.
+- **App versions.** The legend lists the commit of each platform the graph describes.
 - **Places outside the app.** An `external` node is not on the map. Each card with an exit to it has a button with its title, which opens its details and the list of screens it is opened from.
 
 #### Step through a flow
@@ -170,7 +176,7 @@ Select the card marked "Start", then walk the flow in the panel the way a user w
 
 ![The viewer after one step from Welcome to Sign in, with the exits of Sign in in the panel](assets/viewer-panel.png)
 
-- **Leads to** lists what can be done on the screen, by kind: main, skip, back, error. Each button says what the user does, where it leads and under which condition. "Inferred" marks an exit nobody has seen in the running app yet. Choosing one selects the next node and moves the map to it.
+- **Leads to** lists what can be done on the screen, by kind: main, skip, back, error. Each button says what the user does, where it leads and under which condition. "Verified" marks an exit somebody has seen in the running app; all others are inferred. Choosing one selects the next node and moves the map to it.
 - **Reached from** lists the ways to the node; choosing one goes to where it comes from.
 - **Back** returns to the node before, step by step, and so does the back button of the browser.
 - **States** switches between the screenshots of the node. The exits stay the same for every state.

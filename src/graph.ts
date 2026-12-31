@@ -7,6 +7,7 @@ import type { ViewerEdge, ViewerNode } from './viewer-data.js';
 /** `flows.yaml` as far as the commands read it; the full definition is in `schema/`. */
 export interface Flows {
   app: string;
+  language?: string;
   platforms: Record<string, { title?: string; commit?: string }>;
   conditions?: Record<string, string>;
   flows: Record<string, { title: string; start?: string }>;
@@ -19,7 +20,7 @@ export interface NodeHeader {
   kind: ViewerNode['kind'];
   flow: string;
   status?: ViewerNode['status'];
-  visibility?: string;
+  visibility?: ViewerNode['visibility'];
   owner?: string;
   aliases?: string[];
   depends_on?: string[];
@@ -34,7 +35,7 @@ export interface State {
   title?: string;
   image?: string;
   when?: string;
-  variants?: { image: string; platform?: string; locale?: string; theme?: string }[];
+  variants?: { image: string; platform?: string; locale?: string; theme?: 'light' | 'dark' }[];
 }
 
 /** YAML of one file. `T` holds only for a graph without `validate` findings. */

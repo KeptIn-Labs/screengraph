@@ -15,9 +15,11 @@ export class View {
   constructor(
     private readonly canvas: HTMLElement,
     private readonly map: GraphMap,
+    /** Called with the visible part of the map whenever it changes. */
+    private readonly onmove: (visible: Box) => void,
   ) {
     this.listen();
-    new ResizeObserver(() => this.fitted && this.fit()).observe(canvas);
+    new ResizeObserver(() => (this.fitted ? this.fit() : this.draw())).observe(canvas);
     this.fit();
   }
 
@@ -70,8 +72,15 @@ export class View {
   }
 
   private draw(): void {
-    this.map.scaleTo(this.scale);
+    const visible = {
+      x: -this.x / this.scale,
+      y: -this.y / this.scale,
+      width: this.canvas.clientWidth / this.scale,
+      height: this.canvas.clientHeight / this.scale,
+    };
+    this.map.draw(visible, this.scale);
     this.map.element.style.transform = `translate(${this.x}px, ${this.y}px) scale(${this.scale})`;
+    this.onmove(visible);
   }
 
   private listen(): void {

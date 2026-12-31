@@ -14,9 +14,9 @@ async function load(name) {
 }
 
 const { visibility } = await load('visibility');
-const { collide, coverState, flowFrame, titleBoxes } = await load('framing');
-const { detour, placeLabels } = await load('edges');
-const { exitsByKind, stepsAfter } = await load('walk');
+const { collide, coverState, flowAt, flowFrame, titleBoxes } = await load('framing');
+const { detour, endsInside, placeLabels } = await load('edges');
+const { exitsByKind, mainPath, stepsAfter } = await load('walk');
 
 const edge = (from, to, kind) => ({ from, to, kind, status: 'inferred' });
 const edges = [
@@ -81,29 +81,54 @@ test('back returns as many steps as nodes were followed since the panel was open
   assert.equal(stepsAfter(2, 'list', undefined), 0);
 });
 
+const nodes = ['a', 'b', 'c', 'd', 'other'].map((id) => ({ id, flow: id === 'other' ? 'second' : 'first' }));
+const main = (...pairs) => pairs.map(([from, to]) => edge(from, to, 'main'));
+
+test('the main path follows main edges from the start and ends where they form a cycle', () => {
+  assert.deepEqual(mainPath('a', nodes, [edge('a', 'd', 'skip'), ...main('ab', 'bb', 'ba', 'bc')]), ['a', 'b', 'c']);
+});
+
+test('a main path that branches stays in its flow and passes by a dead end', () => {
+  assert.deepEqual(mainPath('a', nodes, main('ab', 'ac', 'cd')), ['a', 'c', 'd']);
+  assert.deepEqual(mainPath('a', nodes, [edge('a', 'other', 'main'), ...main('ab')]), ['a', 'b']);
+  // Without a way on in the flow, it leaves it.
+  assert.deepEqual(mainPath('a', nodes, [edge('a', 'other', 'main')]), ['a', 'other']);
+});
+
+test('a flow without a start on the map has no main path', () => {
+  assert.deepEqual(mainPath(undefined, nodes, main('ab')), []);
+  assert.deepEqual(mainPath('missing', nodes, main('ab')), []);
+});
+
 const box = (x, y = 0) => ({ x, y, width: 100, height: 100 });
 const flow = { x: -40, y: -80, width: 900, height: 220 };
-const cards = new Map(['a', 'b', 'c', 'd'].map((id, index) => [id, { box: box(index * 200) }]));
 
 /** The frame in a canvas in which a box of the given width still has its natural size. */
-const frame = (start, edges, width) => flowFrame(start, flow, cards, edges, (item) => Math.min(1, width / item.width));
+const frame = (path, width) => flowFrame(path, flow, (item) => Math.min(1, width / item.width));
 
-test('a flow is framed from its start along main edges, also when they form a cycle', () => {
-  const cycle = [edge('a', 'b', 'main'), edge('b', 'a', 'main'), edge('b', 'c', 'main'), edge('b', 'd', 'skip')];
-  assert.deepEqual(frame('a', cycle, 1000), { box: { x: 0, y: 0, width: 500, height: 100 }, maxScale: 1 });
+test('a flow is framed with its start and two next steps in any size, and with further ones while they are readable', () => {
+  const path = [box(0), box(200), box(400), box(600), box(800)];
+  assert.deepEqual(frame(path, 10), { x: 0, y: 0, width: 500, height: 100 });
+  // Four steps are 700 wide, which fits at the scale 0.7 into 490.
+  assert.deepEqual(frame(path, 489), { x: 0, y: 0, width: 500, height: 100 });
+  assert.deepEqual(frame(path, 490), { x: 0, y: 0, width: 700, height: 100 });
+  assert.deepEqual(frame([], 1000), flow);
 });
 
-test('the frame of a flow ends before the step that would make it unreadable', () => {
-  const chain = [edge('a', 'b', 'main'), edge('b', 'c', 'main'), edge('c', 'd', 'main')];
-  // All three steps fit at the scale 0.7, the fourth one does not.
-  assert.deepEqual(frame('a', chain, 350).box, { x: 0, y: 0, width: 500, height: 100 });
-  assert.deepEqual(frame('a', chain, 349).box, { x: 0, y: 0, width: 300, height: 100 });
-  // The start alone is drawn smaller, so that a part of the next step is seen.
-  assert.deepEqual(frame('a', chain, 150), { box: box(0), maxScale: 0.7 });
+test('the current flow is the one at the middle of the window, or else the nearest one', () => {
+  const flows = new Map([['first', box(0)], ['second', box(300)]]);
+  assert.equal(flowAt({ x: 350, y: 50 }, flows), 'second');
+  assert.equal(flowAt({ x: 190, y: 50 }, flows), 'first');
+  assert.equal(flowAt({ x: 210, y: 50 }, flows), 'second');
+  assert.equal(flowAt({ x: 0, y: 0 }, new Map()), undefined);
 });
 
-test('a flow without a start is framed whole', () => {
-  assert.deepEqual(frame(undefined, [edge('a', 'b', 'main')], 1000), { box: flow, maxScale: 1 });
+test('an edge has both ends inside the window only when they are further from its sides than the margin', () => {
+  const visible = { x: 0, y: 0, width: 200, height: 100 };
+  const inside = { x: 20, y: 50 };
+  assert.equal(endsInside([inside, { x: 180, y: 50 }], visible, 10), true);
+  assert.equal(endsInside([inside, { x: 195, y: 50 }], visible, 10), false);
+  assert.equal(endsInside([{ x: 20, y: -5 }, inside], visible, 0), false);
 });
 
 test('a card shows the first state that has an image, or else the first one', () => {
@@ -145,20 +170,6 @@ const labelled = (...labelSpots) => ({
   label: { offsetWidth: 40, offsetHeight: 20, style: {}, hasChildNodes: () => true },
 });
 const placeOf = ({ label }) => [label.style.left, label.style.top];
-
-test('an enlarged label keeps clear of titles and other labels, and returns to its place in the natural size', () => {
-  const [first, second] = [labelled({ x: 100, y: 50 }), labelled({ x: 300, y: 50 })];
-  const title = { x: 60, y: 30, width: 80, height: 40 };
-  // Twice as large, the first label is moved up by its height, above the title.
-  placeLabels([first, second], [], 2, [title]);
-  assert.deepEqual([first, second].map(placeOf), [['80px', '0px'], ['280px', '40px']]);
-  placeLabels([first, second], []);
-  assert.deepEqual([first, second].map(placeOf), [['80px', '40px'], ['280px', '40px']]);
-
-  const [below, above] = [labelled({ x: 100, y: 50 }), labelled({ x: 100, y: 50 })];
-  placeLabels([below, above], [], 2);
-  assert.deepEqual([below, above].map(placeOf), [['80px', '40px'], ['80px', '0px']]);
-});
 
 test('a label with more places takes the one that covers no card and no label with a single place', () => {
   const [free, fixed] = [labelled({ x: 100, y: 50 }, { x: 200, y: 50 }, { x: 300, y: 50 }), labelled({ x: 100, y: 50 })];
