@@ -134,7 +134,7 @@ export function lint(graph: Graph): Finding[] {
       code: 'unsupported-language',
       field: 'language',
       problem: `the viewer has no labels in "${flows.language}" and uses English; it has them in ${viewerLanguages.join(', ')}`,
-      fix: 'keep the tag if it is the language of the graph, or remove it',
+      fix: 'remove it, or set one of these languages if the owner of the graph asks for it',
     });
   }
   for (const [id, { start }] of Object.entries(flows.flows)) {
