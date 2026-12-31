@@ -3,14 +3,16 @@ import type { ViewerData, ViewerEdge } from '../src/viewer-data.js';
 import { legend } from './badges.js';
 import { h } from './dom.js';
 import { union } from './edges.js';
-import { flowFrame } from './framing.js';
+import { flowAt, flowFrame, READABLE } from './framing.js';
+import { labels, useLanguage } from './labels.js';
 import { drawMap, type GraphMap, onMap } from './map.js';
 import { panelContent } from './panel.js';
 import { View } from './view.js';
-import { stepsAfter } from './walk.js';
+import { mainPath, stepsAfter } from './walk.js';
 
 const data: ViewerData = JSON.parse(document.getElementById('graph')!.textContent!);
-const { flows, edges } = onMap(data);
+useLanguage(data.language);
+const { flows, nodes, edges } = onMap(data);
 
 /** Kinds of edges that are drawn without a selected node; the legend changes them. */
 const drawnKinds = new Set<ViewerEdge['kind']>(['main']);
@@ -18,34 +20,34 @@ const drawnKinds = new Set<ViewerEdge['kind']>(['main']);
 const canvas = h('main', { className: 'canvas' });
 const panel = h('aside', { className: 'panel', hidden: true });
 const notice = h('div', { className: 'notice', hidden: true });
-panel.setAttribute('aria-label', 'Node details');
+panel.setAttribute('aria-label', labels.nodeDetails);
 notice.setAttribute('role', 'status');
-const flowList = h(
-  'nav',
-  { className: 'flows' },
-  ...flows.map(({ id, title }) =>
-    h('button', { type: 'button', title: `Go to ${title}`, onclick: () => openFlow(id) }, title),
-  ),
+const flowButtons = new Map(
+  flows.map(({ id, title }) => [
+    id,
+    h('button', { type: 'button', title: labels.goTo(title), onclick: () => openFlow(id) }, title),
+  ]),
 );
-flowList.setAttribute('aria-label', 'Flows');
+const flowList = h('nav', { className: 'flows' }, ...flowButtons.values());
+flowList.setAttribute('aria-label', labels.flows);
+const flowMenu = h('button', { type: 'button', className: 'flow-menu', popoverTargetElement: flowList });
 document.body.append(
-  h(
-    'header',
-    { className: 'top' },
-    h('h1', {}, data.app),
-    ...data.platforms
-      .filter(({ commit }) => commit !== undefined)
-      .map(({ title, commit }) => h('span', { className: 'platform' }, title, ' ', h('code', {}, shortCommit(commit!)))),
-    flowList,
-  ),
+  h('header', { className: 'top' }, h('h1', {}, data.app), flowMenu, flowList),
   h('div', { className: 'stage' }, canvas, panel, notice),
-  legend(edges, drawnKinds, () => map?.show(drawnKinds, selected)),
+  legend(data, edges, drawnKinds, () => map?.show(drawnKinds, selected)),
 );
 
-/** Only a commit hash is shortened, a name such as a tag is not. */
-function shortCommit(commit: string): string {
-  return /^[0-9a-f]{8,}$/i.test(commit) ? commit.slice(0, 7) : commit;
-}
+// In a narrow window the buttons of the flows are a menu, which closes when one of them is chosen.
+const narrow = matchMedia('(width < 600px)');
+const adaptFlows = () => {
+  flowList.popover = narrow.matches ? 'auto' : null;
+  for (const button of flowButtons.values()) {
+    button.popoverTargetElement = narrow.matches ? flowList : null;
+    button.popoverTargetAction = 'hide';
+  }
+};
+narrow.addEventListener('change', adaptFlows);
+adaptFlows();
 
 function control(text: string, label: string, onclick: () => void): HTMLButtonElement {
   const button = h('button', { type: 'button', title: label, onclick }, text);
@@ -61,6 +63,8 @@ let keepPosition = false;
 let selected: string | undefined;
 /** How many times "Back" can return to another node. */
 let steps = 0;
+/** Flow in the middle of the canvas. */
+let centralFlow: string | undefined;
 /** Gets the focus back when the panel it has opened is closed. */
 let clickedChip: HTMLButtonElement | undefined;
 
@@ -83,10 +87,11 @@ function show(): void {
   steps = history.state.steps;
   selected = node?.id;
   map.show(drawnKinds, selected);
+  showCurrentFlow();
   notice.hidden = id === undefined || node !== undefined;
   notice.replaceChildren(
-    `Node "${id}" not found`,
-    h('button', { type: 'button', onclick: () => select(undefined, true) }, 'Dismiss'),
+    labels.notFound(id!),
+    h('button', { type: 'button', onclick: () => select(undefined, true) }, labels.dismiss),
   );
   panel.hidden = node === undefined;
   if (!node) {
@@ -101,6 +106,7 @@ function show(): void {
       ...(steps > 0 && { back: () => history.back() }),
     }),
   );
+  panel.querySelector('.pick [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   panel.scrollTop = 0;
   const card = map.cards.get(node.id);
   if (card && keep) view.reveal(card.box);
@@ -113,10 +119,21 @@ function show(): void {
   panel.querySelector('h2')!.focus({ preventScroll: true });
 }
 
+/** Marks the flow of the selected node or, when none is selected on the map, the one in the middle of the canvas. */
+function showCurrentFlow(): void {
+  const current = nodes.find(({ id }) => id === selected)?.flow ?? centralFlow;
+  for (const [id, button] of flowButtons) button.ariaCurrent = id === current ? 'true' : null;
+  const title = flows.find(({ id }) => id === current)?.title ?? labels.flows;
+  if (flowMenu.textContent === title) return;
+  flowMenu.replaceChildren(h('span', {}, title));
+  flowMenu.setAttribute('aria-label', labels.currentFlow(title));
+}
+
 function showFlow(id: string): void {
   const { start } = flows.find((flow) => flow.id === id)!;
-  const { box, maxScale } = flowFrame(start, map.flows.get(id)!, map.cards, edges, (candidate) => view.scaleOf(candidate));
-  view.center(box, maxScale);
+  const path = mainPath(start, nodes, edges).map((step) => map.cards.get(step)!.box);
+  // A start without a next step is drawn smaller, which leaves room for what is around it.
+  view.center(flowFrame(path, map.flows.get(id)!, (box) => view.scaleOf(box)), path.length === 1 ? READABLE : 1);
 }
 
 function openFlow(id: string): void {
@@ -145,14 +162,17 @@ function closePanel(): void {
 
 async function start(): Promise<void> {
   map = await drawMap(data, canvas);
-  view = new View(canvas, map);
+  view = new View(canvas, map, ({ x, y, width, height }) => {
+    centralFlow = flowAt({ x: x + width / 2, y: y + height / 2 }, map.flows);
+    showCurrentFlow();
+  });
   canvas.append(
     h(
       'div',
       { className: 'controls' },
-      control('+', 'Zoom in', () => view.zoom(1.4)),
-      control('−', 'Zoom out', () => view.zoom(1 / 1.4)),
-      control('Fit', 'Fit the whole graph', () => view.fit()),
+      control('+', labels.zoomIn, () => view.zoom(1.4)),
+      control('−', labels.zoomOut, () => view.zoom(1 / 1.4)),
+      control(labels.fit, labels.fitGraph, () => view.fit()),
     ),
   );
   for (const [id, { button, chips, box }] of map.cards) {
@@ -169,7 +189,8 @@ async function start(): Promise<void> {
   }
   addEventListener('hashchange', show);
   addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !panel.hidden) closePanel();
+    // An open menu of flows is closed by the browser; the panel stays.
+    if (event.key === 'Escape' && !panel.hidden && !flowList.matches(':popover-open')) closePanel();
   });
   show();
   // A link to a node, even to an unknown one, has already moved the map.

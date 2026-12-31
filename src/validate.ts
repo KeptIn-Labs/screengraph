@@ -43,6 +43,12 @@ function schemaFindings(file: GraphFile<unknown>, matches: ValidateFunction): Fi
     if (error.instancePath === '/schema') {
       // A version of the wrong type breaks both `type` and `const`.
       if (error.keyword === 'const') add(path, unsupportedSchema(error));
+    } else if (error.instancePath === '/language' && error.keyword === 'pattern') {
+      add(path, {
+        code: 'invalid-language',
+        problem: `${JSON.stringify(error.data)} is not a BCP 47 language tag`,
+        fix: 'write a tag such as "cs" or "pt-BR"',
+      });
     } else if (error.propertyName !== undefined || error.schemaPath.includes('/anyOf/')) {
       // Details of a `propertyNames` or `anyOf` error, which is reported itself.
     } else if (error.keyword === 'propertyNames') {

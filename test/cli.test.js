@@ -47,6 +47,7 @@ const invalid = [
   ['id-mismatch', 'validate', 'nodes/start.md:2 error id-mismatch id: '],
   ['duplicate-id', 'validate', 'nodes/welcome.md:7 error duplicate-id aliases[0]: '],
   ['unsupported-schema', 'validate', 'flows.yaml:1 error unsupported-schema schema: '],
+  ['invalid-language', 'validate', 'flows.yaml:3 error invalid-language language: '],
   ['invalid-start', 'validate', 'flows.yaml:8 error invalid-start flows.main.start: '],
   ['dangling-exit', 'lint', 'nodes/start.md:7 error dangling-exit exits[0].to: '],
   ['alias-in-exit', 'lint', 'nodes/start.md:7 error alias-in-exit exits[0].to: '],
@@ -60,6 +61,7 @@ const invalid = [
   ['unreferenced-image', 'lint', `images/${SHA}.webp warning unreferenced-image -: `],
   ['flow-without-start', 'lint', 'flows.yaml warning flow-without-start flows.main.start: '],
   ['exit-from-external', 'lint', 'nodes/website.md:6 warning exit-from-external exits: '],
+  ['unsupported-language', 'lint', 'flows.yaml:3 warning unsupported-language language: '],
 ];
 
 for (const [name, command, start] of invalid) {

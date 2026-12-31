@@ -1,0 +1,9 @@
+schema: 1
+app: Invalid example
+language: tlh
+platforms:
+  ios: {}
+flows:
+  main:
+    title: Main
+    start: start

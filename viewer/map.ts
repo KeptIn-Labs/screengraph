@@ -1,9 +1,10 @@
 import ELK, { type ElkNode } from 'elkjs/lib/elk.bundled.js';
 import type { ViewerData, ViewerEdge, ViewerImage, ViewerNode, ViewerState } from '../src/viewer-data.js';
-import { kindBadge, kindIcon, statusBadge } from './badges.js';
+import { kindBadge, kindIcon, statusDot } from './badges.js';
 import { h, svg } from './dom.js';
-import { type Box, curvedEdges, type EdgeItem, edgeLabel, placeLabels, type Point, routedArrow, union } from './edges.js';
+import { type Box, curvedEdges, type EdgeItem, edgeLabel, endsInside, placeLabels, type Point, routedArrow, union } from './edges.js';
 import { collide, coverState, READABLE, titleBoxes } from './framing.js';
+import { labels } from './labels.js';
 import { visibility } from './visibility.js';
 
 export interface GraphMap {
@@ -16,14 +17,15 @@ export interface GraphMap {
   /** Draws the edges of the given kinds, or the surroundings of a selected node above all else. */
   show(kinds: Set<ViewerEdge['kind']>, selected: string | undefined): void;
   /**
-   * Keeps titles legible and hides other labels when the map is drawn in a scale in which they are too small. Titles of
-   * flows replace those of nodes when these would cover each other.
+   * Adapts the texts to the visible part of the map and its scale. The label of an edge is hidden unless both ends of
+   * the edge are visible. In a scale in which texts are too small, titles keep a legible size and labels are hidden;
+   * titles of flows replace those of nodes when these would cover each other.
    */
-  scaleTo(scale: number): void;
+  draw(visible: Box, scale: number): void;
 }
 
-/** Size of the label of an edge on the screen, compared to its natural size, when the map is drawn too small to read. */
-const FAR_LABEL = 0.8;
+/** How far inside the canvas, in px on the screen, an edge has to end, so that a part of its node is visible too. */
+const EDGE_MARGIN = 24;
 
 interface Card {
   element: HTMLElement;
@@ -61,10 +63,10 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
   const shown = onMap(data);
   const starts = new Set(shown.flows.map(({ start }) => start));
   const cards = new Map(shown.nodes.map((node) => [node.id, card(node, starts.has(node.id), externalTargets(data, node))]));
-  const labels = new Map(shown.edges.map((edge) => [edge, edgeLabel(edge)]));
+  const edgeLabels = new Map(shown.edges.map((edge) => [edge, edgeLabel(edge)]));
   const flows = shown.flows.map(({ title }) => h('div', { className: 'flow' }, h('h2', {}, title)));
   const cardElements = [...cards.values()].map(({ element }) => element);
-  const element = h('div', { className: 'map' }, ...flows, ...labels.values(), ...cardElements);
+  const element = h('div', { className: 'map' }, ...flows, ...edgeLabels.values(), ...cardElements);
   parent.append(element);
 
   // Only these edges decide where the cards stand, so that side paths do not pull the main path apart.
@@ -101,9 +103,9 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
       id: `edge:${index}`,
       sources: [`node:${leadsBack(edge) ? edge.to : edge.from}`],
       targets: [`node:${leadsBack(edge) ? edge.from : edge.to}`],
-      labels: labels.get(edge)!.hasChildNodes()
+      labels: edgeLabels.get(edge)!.hasChildNodes()
         ? // ELK does not place a label without a text.
-          [{ text: ' ', ...measured(labels.get(edge)!), layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' } }]
+          [{ text: ' ', ...measured(edgeLabels.get(edge)!), layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' } }]
         : [],
     })),
   });
@@ -130,18 +132,19 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
 
   const routed = layout.edges!.map((route, index): EdgeItem => {
     const edge = backbone[index]!;
-    const label = labels.get(edge)!;
+    const label = edgeLabels.get(edge)!;
     const { startPoint, bendPoints = [], endPoint } = route.sections![0]!;
     const points = [startPoint, ...bendPoints, endPoint];
     const { x = 0, y = 0, width = 0, height = 0 } = route.labels?.[0] ?? {};
     return {
       edge,
       label,
+      ends: [startPoint, endPoint],
       line: routedArrow(edge, leadsBack(edge) ? points.reverse() : points),
       labelSpots: [{ x: x + width / 2, y: y + height / 2 }],
     };
   });
-  const others = shown.edges.filter((edge) => !backbone.includes(edge)).map((edge) => ({ edge, label: labels.get(edge)! }));
+  const others = shown.edges.filter((edge) => !backbone.includes(edge)).map((edge) => ({ edge, label: edgeLabels.get(edge)! }));
   const routeEnds = layout.edges!.flatMap(({ sections }) => [sections![0]!.startPoint, sections![0]!.endPoint]);
   const items = [...routed, ...curvedEdges(others, boxOf, [...cards.keys()].map(boxOf), routeEnds)];
 
@@ -173,18 +176,11 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
   });
   element.classList.remove('crowded');
   let scale = 1;
-  /** Edges that are drawn, those of the selected node first. */
-  let visible: EdgeItem[] = [];
-  let related: EdgeItem[] = [];
-  const arrange = () => {
+  const arrangeTitles = () => {
     const far = scale < READABLE;
     element.classList.toggle('far', far);
-    if (!far) {
-      element.classList.remove('crowded');
-      return placeLabels(visible, cardBoxes);
-    }
+    if (!far) return element.classList.remove('crowded');
     element.style.setProperty('--title-scale', `${1 / scale}`);
-    element.style.setProperty('--label-scale', `${FAR_LABEL / scale}`);
     const margin = 16 / scale;
     const sides = { ...bounds, x: bounds.x - margin, width: bounds.width + 2 * margin };
     const spotsOf = (texts: typeof titles, taken?: Box[], reach?: number) => {
@@ -205,8 +201,6 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
       const { item, card } = texts[index]!;
       place(item, { x: x - card.x, y: y - card.y });
     });
-    // A label close to its edge says more than the part of a small card it covers.
-    placeLabels(related, [], FAR_LABEL / scale, spots);
   };
 
   return {
@@ -230,23 +224,21 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
           part.classList.toggle('related', relatedEdges.has(edge));
         }
       }
-      // The edges of the selected node choose the places of their labels first.
-      related = items.filter(({ edge }) => relatedEdges.has(edge));
-      visible = [...related, ...items.filter(({ edge }) => drawn.has(edge) && !relatedEdges.has(edge))];
-      placeLabels(visible, cardBoxes);
-      bounds = visible
+      const drawnItems = items.filter(({ edge }) => drawn.has(edge));
+      placeLabels(drawnItems, cardBoxes);
+      bounds = drawnItems
         .flatMap(({ line, label }): Box[] => [
           line.getBBox(),
           { x: label.offsetLeft, y: label.offsetTop, width: label.offsetWidth, height: label.offsetHeight },
         ])
         .reduce(union, size);
-      if (scale < READABLE) arrange();
+      arrangeTitles();
     },
-    scaleTo(next) {
+    draw(visible, next) {
+      for (const { ends, label } of items) label.classList.toggle('cut', !endsInside(ends, visible, EDGE_MARGIN / next));
       if (next === scale) return;
-      const changes = Math.min(scale, next) < READABLE;
       scale = next;
-      if (changes) arrange();
+      arrangeTitles();
     },
   };
 }
@@ -289,26 +281,30 @@ function card(node: ViewerNode, isStart: boolean, externals: ViewerNode[]): Card
   const hasUi = ['screen', 'dialog', 'system'].includes(node.kind);
   const cover = coverState(node.states);
   const count = node.states.length;
+  const notes = [
+    ...(node.kind === 'screen' ? [] : [kindBadge(node.kind)]),
+    ...(hasUi && !cover?.image ? [h('span', { className: 'meaning' }, labels.noScreenshot)] : []),
+  ];
   const button = h(
     'button',
     { type: 'button', className: 'open' },
-    isStart && h('span', { className: 'start' }, 'Start'),
-    h('span', { className: 'title' }, node.title),
-    h('span', { className: 'badges' }, kindBadge(node.kind), statusBadge(node.status)),
-    (cover || hasUi) &&
+    isStart && h('span', { className: 'start' }, labels.start),
+    h('span', { className: 'heading' }, h('span', { className: 'title' }, node.title), statusDot(node.status)),
+    notes.length > 0 && h('span', { className: 'badges' }, ...notes),
+    cover?.image &&
       h(
         'span',
         { className: 'state' },
-        screenshot(cover?.image, cover ? stateName(cover) : ''),
-        ...(cover ? stateLabel(cover) : []),
-        count > 1 && h('span', { className: 'count' }, `${node.states.indexOf(cover!) + 1} of ${count} states`),
+        screenshot(cover.image, stateName(node, cover) ?? ''),
+        ...stateLabel(node, cover),
+        count > 1 && h('span', { className: 'count' }, labels.stateOf(node.states.indexOf(cover) + 1, count)),
       ),
   );
   // It may stand next to the button, so it passes its clicks on.
   const farTitle = h(
     'span',
     { className: 'far-title', onclick: () => button.click() },
-    isStart && h('span', { className: 'start' }, 'Start'),
+    isStart && h('span', { className: 'start' }, labels.start),
     h('span', { className: 'text' }, node.title),
   );
   // The button has the same title for a screen reader.
@@ -316,7 +312,7 @@ function card(node: ViewerNode, isStart: boolean, externals: ViewerNode[]): Card
   const chips = new Map(
     externals.map(({ id, title }) => [
       id,
-      h('button', { type: 'button', className: 'chip', title: `Leads outside the app: ${title}` }, kindIcon('external'), title),
+      h('button', { type: 'button', className: 'chip', title: labels.leadsOutside(title) }, kindIcon('external'), title),
     ]),
   );
   return {
@@ -333,18 +329,23 @@ function card(node: ViewerNode, isStart: boolean, externals: ViewerNode[]): Card
   };
 }
 
-export const stateName = ({ title, id }: ViewerState) => title ?? id;
+/** Name of a state; undefined for the only state of a node when it is just called `default`. */
+export function stateName({ states }: ViewerNode, { title, id }: ViewerState): string | undefined {
+  const name = title ?? id;
+  return states.length === 1 && name === 'default' ? undefined : name;
+}
 
-export function stateLabel(state: ViewerState): HTMLElement[] {
+export function stateLabel(node: ViewerNode, state: ViewerState): HTMLElement[] {
+  const name = stateName(node, state);
   return [
-    h('span', { className: 'name' }, stateName(state)),
+    ...(name === undefined ? [] : [h('span', { className: 'name' }, name)]),
     ...(state.when ? [h('span', { className: 'when' }, state.when)] : []),
   ];
 }
 
 /** Screenshot of the width of a card, at most 400 px high. */
 export function screenshot(image: ViewerImage | undefined, alt: string): HTMLElement {
-  if (!image) return h('span', { className: 'placeholder' }, 'No screenshot');
+  if (!image) return h('span', { className: 'placeholder' }, labels.noScreenshot);
   const scale = Math.min(400 / image.height, 185 / image.width);
   const [width, height] = [Math.round(image.width * scale), Math.round(image.height * scale)];
   return h('img', { src: image.path, alt, width, height, draggable: false });

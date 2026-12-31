@@ -26,6 +26,8 @@ export interface EdgeItem {
   edge: ViewerEdge;
   line: SVGGElement;
   label: HTMLElement;
+  /** Where the line leaves one card and reaches the other. */
+  ends: [Point, Point];
   /** Points where the middle of the label may stand, the best one first; a single one when the layout has placed it. */
   labelSpots: Point[];
 }
@@ -175,6 +177,7 @@ export function curvedEdges(
       return {
         edge,
         label,
+        ends: [start, end],
         line: routedArrow(edge, points),
         labelSpots: SPOTS.map((t) => ({ x: from.x + (to.x - from.x) * t, y: from.y })),
       };
@@ -182,6 +185,7 @@ export function curvedEdges(
     return {
       edge,
       label,
+      ends: [start, end],
       line: arrow(edge, `M${start.x} ${start.y}C${leave} ${start.y} ${arrive} ${end.y}`, end, enter),
       labelSpots: SPOTS.map(at),
     };
@@ -191,25 +195,26 @@ export function curvedEdges(
 const overlap = (a: Box, b: Box) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-/**
- * Moves the labels of `items` to where they cover the least of the cards and of each other. Labels drawn `growth` times
- * larger than their natural size no longer fit where the layout has placed them, so they may also stand above or below
- * their places; they keep clear of `titles`.
- */
-export function placeLabels(items: EdgeItem[], cards: Box[], growth = 1, titles: Box[] = []): void {
-  const taken = [...titles];
+/** Moves the labels of `items` to where they cover the least of the cards and of each other. */
+export function placeLabels(items: EdgeItem[], cards: Box[]): void {
+  const taken: Box[] = [];
   const labelled = items.filter(({ label }) => label.hasChildNodes());
   const hasChoice = ({ labelSpots }: EdgeItem) => Number(labelSpots.length > 1);
   for (const { label, labelSpots } of labelled.toSorted((a, b) => hasChoice(a) - hasChoice(b))) {
-    const [width, height] = [label.offsetWidth * growth, label.offsetHeight * growth];
-    const rows = growth === 1 ? [0] : [0, -0.5, 0.5, -1, 1, -1.5, 1.5, -2, 2];
-    const spots = rows.flatMap((row) =>
-      labelSpots.map(({ x, y }): Box => ({ x: x - width / 2, y: y + (row - 0.5) * height, width, height })),
-    );
+    const [width, height] = [label.offsetWidth, label.offsetHeight];
+    const spots = labelSpots.map(({ x, y }): Box => ({ x: x - width / 2, y: y - height / 2, width, height }));
     const free = spots.filter((spot) => !taken.some((other) => overlap(spot, other)));
     const spot = free.find((candidate) => !cards.some((card) => overlap(candidate, card))) ?? free[0] ?? spots[0]!;
     taken.push(spot);
-    label.style.left = `${spot.x + (width - label.offsetWidth) / 2}px`;
-    label.style.top = `${spot.y + (height - label.offsetHeight) / 2}px`;
+    label.style.left = `${spot.x}px`;
+    label.style.top = `${spot.y}px`;
   }
+}
+
+/** Whether both ends of an edge are inside a part of the map, at least `margin` from its border. */
+export function endsInside([start, end]: EdgeItem['ends'], { x, y, width, height }: Box, margin: number): boolean {
+  return [start, end].every(
+    (point) =>
+      point.x >= x + margin && point.x <= x + width - margin && point.y >= y + margin && point.y <= y + height - margin,
+  );
 }

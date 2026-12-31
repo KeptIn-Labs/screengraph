@@ -65,6 +65,7 @@ A complete example:
 ```yaml
 schema: 1
 app: Parcel
+language: en
 platforms:
   ios:
     title: iOS
@@ -83,6 +84,7 @@ flows:
 |---|---|---|
 | `schema` | yes | `1`, the version of the format |
 | `app` | yes | name of the app |
+| `language` | no | language you write the texts in, a BCP 47 tag such as `cs` or `pt-BR`; the viewer has its own labels in English (`en`) and Czech (`cs`) and uses English for any other |
 | `platforms` | yes | at least one, by id; write `ios: {}` when you know nothing more |
 | `platforms.<id>.title` | no | name of the platform for people |
 | `platforms.<id>.repository` | no | where the code of the app lives, usually a URL |
@@ -221,4 +223,4 @@ If the name is wrong, `lint` prints the expected one. When you replace a screens
 - Do not add coordinates or layout hints. The map is laid out automatically.
 - Do not add authors, dates or versions. Git has them.
 - Do not put personal data in screenshots. Use test accounts or preview data.
-- Do not translate: write titles, conditions and descriptions in the language of the app.
+- Do not translate: write titles, conditions and descriptions in the language of the app, and set `language` in `flows.yaml` to it.

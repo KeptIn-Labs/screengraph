@@ -1,35 +1,30 @@
-import type { ViewerEdge, ViewerState } from '../src/viewer-data.js';
-import { type Box, union } from './edges.js';
+import type { ViewerState } from '../src/viewer-data.js';
+import { type Box, type Point, union } from './edges.js';
 
 /** Smallest scale in which the texts on the map are legible and screenshots recognisable. */
 export const READABLE = 0.7;
 
 /**
- * What to show of a flow: its start and as many of the next steps as fit in a readable size, or the whole flow when it
- * has no start. `scaleOf` is the scale in which a box fits into the canvas.
+ * What to show of a flow, given the boxes of its main path: the start and the next two steps in any size, and as many
+ * further steps as fit in a readable one. A flow without a main path is shown whole. `scaleOf` is the scale in which a
+ * box fits into the canvas.
  */
-export function flowFrame(
-  start: string | undefined,
-  flow: Box,
-  cards: ReadonlyMap<string, { box: Box }>,
-  edges: ViewerEdge[],
-  scaleOf: (box: Box) => number,
-): { box: Box; maxScale: number } {
-  const card = cards.get(start ?? '');
-  if (!card) return { box: flow, maxScale: 1 };
-  let box = card.box;
-  const path = [start];
-  for (const step of path) {
-    for (const { from, to, kind } of edges) {
-      if (from !== step || kind !== 'main' || path.includes(to)) continue;
-      const wider = union(box, cards.get(to)!.box);
-      if (scaleOf(wider) < READABLE) continue;
-      box = wider;
-      path.push(to);
-    }
+export function flowFrame(path: Box[], flow: Box, scaleOf: (box: Box) => number): Box {
+  if (path.length === 0) return flow;
+  let frame = path.slice(0, 3).reduce(union);
+  for (const step of path.slice(3)) {
+    const wider = union(frame, step);
+    if (scaleOf(wider) < READABLE) break;
+    frame = wider;
   }
-  // When no next step fits, the smaller scale leaves room for a part of it.
-  return { box, maxScale: path.length > 1 ? 1 : READABLE };
+  return frame;
+}
+
+/** Id of the flow at a point of the map, or of the nearest one. */
+export function flowAt({ x, y }: Point, flows: ReadonlyMap<string, Box>): string | undefined {
+  const distance = (box: Box) =>
+    Math.hypot(Math.max(box.x - x, 0, x - box.x - box.width), Math.max(box.y - y, 0, y - box.y - box.height));
+  return [...flows].sort(([, a], [, b]) => distance(a) - distance(b))[0]?.[0];
 }
 
 /** The state that stands for a node on its card: the first one with an image, or else the first one. */

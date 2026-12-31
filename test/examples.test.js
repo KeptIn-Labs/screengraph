@@ -20,6 +20,7 @@ const schemaLevel = {
   'invalid-value': { file: 'nodes/start.md', path: '/kind', keyword: 'enum' },
   'invalid-id': { file: 'nodes/Sign_In.md', path: '/id', keyword: 'pattern' },
   'unsupported-schema': { file: 'flows.yaml', path: '/schema', keyword: 'const' },
+  'invalid-language': { file: 'flows.yaml', path: '/language', keyword: 'pattern' },
 };
 
 // Cases that fail before there is anything to hand to a schema.
@@ -45,6 +46,7 @@ const graphLevel = [
   'invalid-start',
   'flow-without-start',
   'exit-from-external',
+  'unsupported-language',
 ];
 
 function parseHeader(text) {
@@ -71,6 +73,14 @@ function schemaErrors(dir) {
 
 test('examples/parcel conforms to the schemas', () => {
   assert.deepEqual(schemaErrors('parcel'), []);
+});
+
+test('language is a well-formed BCP 47 tag', () => {
+  const accepts = (language) => validateFlows({ schema: 1, app: 'Test', language, platforms: { ios: {} }, flows: { main: { title: 'Main' } } });
+  for (const tag of ['cs', 'EN-us', 'es-419', 'zh-Hant-TW', 'zh-cmn-Hans', 'sl-rozaj-1994', 'de-DE-u-co-phonebk', 'en-x-internal']) {
+    assert.ok(accepts(tag), tag);
+  }
+  for (const tag of ['', 'c', 'cs_CZ', 'cs-', 'cs CZ', 'cs-CZ-CZ', 'cs-u', 'čeština']) assert.ok(!accepts(tag), tag);
 });
 
 test('every invalid example is covered', () => {

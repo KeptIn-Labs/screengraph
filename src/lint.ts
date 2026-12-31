@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { closest, fieldName, type FieldPath, type Finding } from './findings.js';
 import { type Graph, type GraphFile, lfsPointerHash, listFiles, needsImages, type NodeHeader } from './graph.js';
+import { viewerLanguage, viewerLanguages } from './viewer-data.js';
 
 /** Checks the files against each other and against `images/`. The graph has no `validate` findings. */
 export function lint(graph: Graph): Finding[] {
@@ -125,6 +126,17 @@ export function lint(graph: Graph): Finding[] {
   };
 
   graph.nodes.forEach(lintNode);
+  if (flows.language !== undefined && viewerLanguage(flows.language) === undefined) {
+    findings.push({
+      file: graph.flows!.path,
+      line: graph.flows!.lineOf(['language']),
+      level: 'warning',
+      code: 'unsupported-language',
+      field: 'language',
+      problem: `the viewer has no labels in "${flows.language}" and uses English; it has them in ${viewerLanguages.join(', ')}`,
+      fix: 'keep the tag if it is the language of the graph, or remove it',
+    });
+  }
   for (const [id, { start }] of Object.entries(flows.flows)) {
     if (start !== undefined || !graph.nodes.some(({ data }) => data.flow === id)) continue;
     findings.push({

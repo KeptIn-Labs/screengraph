@@ -7,6 +7,6 @@
     "check": "npm run validate && npm run lint && npm run build"
   },
   "devDependencies": {
-    "screengraph": "0.3.0"
+    "screengraph": "0.4.0"
   }
 }

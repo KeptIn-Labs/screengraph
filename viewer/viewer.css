@@ -82,9 +82,8 @@ code {
 
 .top {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 16px;
+  gap: 16px;
   padding: 10px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
@@ -94,22 +93,30 @@ code {
   font-size: 18px;
 }
 
-.platform {
-  color: var(--muted);
-}
-
 .flows {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
 
-.flows button {
+.flows button,
+.flow-menu {
   min-height: 32px;
   padding: 0 12px;
   background: none;
   border: 1px solid var(--border);
   border-radius: 8px;
+}
+
+.flows button[aria-current],
+.flows button[aria-current]:hover {
+  color: var(--surface);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.flow-menu {
+  display: none;
 }
 
 .stage {
@@ -153,6 +160,7 @@ code {
 
 .controls button:hover,
 .flows button:hover,
+.flow-menu:hover,
 .follow:hover,
 .back-step:hover,
 .close:hover {
@@ -294,7 +302,7 @@ code {
   opacity: 0.7;
 }
 
-.focused :is(.card, .edge, .edge-label):not(.related) {
+.focused :is(.card, .edge):not(.related) {
   opacity: 0.3;
 }
 
@@ -302,10 +310,23 @@ code {
   opacity: 1;
 }
 
-.card .title {
+.heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
   /* Counts as nothing towards the width of a card with screenshots, so that a long title wraps. */
   width: 0;
   min-width: 100%;
+}
+
+.heading .status {
+  flex: none;
+  /* As high as the first line of the title. */
+  height: 25px;
+}
+
+.card .title {
+  min-width: 0;
   font-size: 20px;
   font-weight: 650;
   line-height: 1.25;
@@ -365,7 +386,7 @@ code {
 }
 
 /* Too small to read, and not hidden from a screen reader. */
-.far .open > :is(.start, .title, .badges) {
+.far .open > :is(.start, .heading, .badges) {
   opacity: 0;
 }
 
@@ -420,10 +441,7 @@ img {
 }
 
 .placeholder {
-  display: grid;
-  place-items: center;
-  width: 185px;
-  height: 400px;
+  padding: 8px 12px;
   color: var(--muted);
   border-style: dashed;
 }
@@ -556,17 +574,13 @@ img {
   display: none;
 }
 
-/* Keeps its box, which decides how large the map is for "Fit". */
-.far .edge-label:not(.related) {
+/*
+ * Too small to read, repeated by the panel, or without one of its nodes in the window. Keeps its box, which decides how
+ * large the map is for "Fit".
+ */
+:is(.far, .focused) .edge-label,
+.edge-label.cut {
   visibility: hidden;
-}
-
-.far .edge-label.related {
-  z-index: 1;
-  background: var(--surface);
-  border-radius: 6px;
-  box-shadow: 0 0 0 4px var(--surface);
-  transform: scale(var(--label-scale));
 }
 
 .on {
@@ -695,15 +709,24 @@ figure {
   max-height: max(340px, 45dvh);
 }
 
-.panel .placeholder {
-  width: 157px;
-  height: 340px;
-}
-
 .pick {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.pick.row {
+  flex-wrap: nowrap;
+  /* The space keeps the outlines of the buttons from being cut off. */
+  margin: -6px -20px;
+  padding: 6px 20px;
+  overflow-x: auto;
+  /* A bar would add to the height; the button at the edge is cut off, which shows that the row goes on. */
+  scrollbar-width: none;
+}
+
+.pick.row .chip {
+  flex: none;
 }
 
 .exits {
@@ -810,8 +833,72 @@ figcaption {
     border: 0;
   }
 
+  /* The panel covers the whole map, so there is nothing to zoom. */
+  .stage:has(.panel:not([hidden])) .controls {
+    display: none;
+  }
+
   /* Leaves room for the first exit below it. */
   .panel img {
     max-height: 340px;
+  }
+}
+
+@media (width < 600px) {
+  .top h1 {
+    /* A long name leaves room for the menu. */
+    flex: 0 1 auto;
+    min-width: 25%;
+  }
+
+  .top h1,
+  .flow-menu span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .flow-menu {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 40px;
+    margin: -4px 0 -4px auto;
+  }
+
+  .flow-menu::after {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  .flows {
+    inset: 54px 8px auto auto;
+    flex-direction: column;
+    max-width: calc(100% - 16px);
+    max-height: calc(100dvh - 70px);
+    margin: 0;
+    padding: 8px;
+    color: inherit;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  }
+
+  .flows:not(:popover-open) {
+    display: none;
+  }
+
+  .flows button {
+    flex: none;
+    min-height: 44px;
+    text-align: left;
+    border-color: transparent;
   }
 }
