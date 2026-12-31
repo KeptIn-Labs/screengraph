@@ -154,6 +154,7 @@ code {
 .controls button:hover,
 .flows button:hover,
 .follow:hover,
+.back-step:hover,
 .close:hover {
   background: var(--flow);
 }
@@ -275,7 +276,7 @@ code {
   border-color: var(--accent);
 }
 
-.chip.selected {
+.chip:is(.selected, [aria-pressed='true']) {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent);
 }
@@ -366,6 +367,35 @@ code {
 /* Too small to read, and not hidden from a screen reader. */
 .far .open > :is(.start, .title, .badges) {
   opacity: 0;
+}
+
+/* Titles of nodes would cover each other: only the starts and the titles of flows are drawn. */
+.crowded .far-title {
+  width: max-content !important;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+}
+
+.crowded .far-title:not(:has(.start)),
+.crowded .far-title .text {
+  display: none;
+}
+
+.crowded .flow h2 {
+  position: absolute;
+  z-index: 2;
+  max-width: 260px;
+  padding: 2px 12px;
+  font-size: 22px;
+  line-height: 1.25;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  transform: scale(var(--title-scale));
+  transform-origin: 0 0;
+  pointer-events: none;
 }
 
 .selected .far-title {
@@ -566,6 +596,7 @@ img {
 }
 
 .panel h2 {
+  flex: 1;
   font-size: 20px;
   line-height: 32px;
 }
@@ -584,6 +615,16 @@ img {
   margin-top: 24px;
 }
 
+.back-step {
+  flex: none;
+  height: 40px;
+  margin: -4px 0;
+  padding: 0 12px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
 .close {
   flex: none;
   width: 40px;
@@ -596,8 +637,8 @@ img {
   border-radius: 8px;
 }
 
-.description {
-  margin: 16px 0;
+.description > * {
+  margin: 0 0 8px;
 }
 
 .description :is(pre, table) {
@@ -613,7 +654,7 @@ dl {
   grid-template-columns: 88px 1fr;
   align-items: baseline;
   gap: 8px 12px;
-  margin: 16px 0 0;
+  margin: 0;
 }
 
 dt {
@@ -635,7 +676,10 @@ dd {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 8px;
+}
+
+.state-label:not(:empty) {
+  margin-bottom: 8px;
 }
 
 figure {
@@ -647,12 +691,36 @@ figure {
   width: auto;
   height: auto;
   max-width: 100%;
-  max-height: 340px;
+  max-height: max(340px, 45dvh);
 }
 
 .panel .placeholder {
   width: 157px;
   height: 340px;
+}
+
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.exits {
+  display: grid;
+  gap: 8px;
+}
+
+.panel h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin: 0;
+  font-size: inherit;
+}
+
+.panel h4 .meaning {
+  font-weight: 400;
 }
 
 figcaption {
@@ -676,10 +744,6 @@ figcaption {
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 8px;
-}
-
-.follow .on {
-  font-weight: 400;
 }
 
 /* Legend */
@@ -743,5 +807,14 @@ figcaption {
     inset: 0;
     width: 100%;
     border: 0;
+  }
+
+  /* Leaves room for the first exit below it. */
+  .panel img {
+    max-height: 340px;
+  }
+
+  .crowded .flow h2 {
+    font-size: 17px;
   }
 }

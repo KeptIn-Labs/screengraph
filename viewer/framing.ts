@@ -39,9 +39,15 @@ export function coverState(states: ViewerState[]): ViewerState | undefined {
 
 /**
  * Boxes of titles that may be wider than their cards. A title stands at the top of its card, or at the nearest height
- * next to the card where it covers no other title, and does not reach out of `bounds` on the sides.
+ * next to the card where it covers no other title and nothing `taken`, and does not reach out of `bounds` on the sides.
+ * `reach` is how many times its own height it may stand away from the card when there is no such place next to it.
  */
-export function titleBoxes(titles: { card: Box; width: number; height: number }[], bounds: Box): Box[] {
+export function titleBoxes(
+  titles: { card: Box; width: number; height: number }[],
+  bounds: Box,
+  taken: Box[] = [],
+  reach = 0,
+): Box[] {
   const placed = new Map<object, Box>();
   for (const title of titles.toSorted((a, b) => a.card.x - b.card.x)) {
     const { card, width, height } = title;
@@ -49,11 +55,21 @@ export function titleBoxes(titles: { card: Box; width: number; height: number }[
     const step = height / 4;
     // Down to where the title hangs below the card, then up to where it stands above it.
     const down = Array.from({ length: Math.ceil(card.height / step) + 1 }, (_, index) => index * step);
-    const boxes = [...down, -step, -2 * step, -3 * step, -height].map((offset) => ({ x, y: card.y + offset, width, height }));
-    const covered = (box: Box) => [...placed.values()].reduce((sum, other) => sum + sharedArea(box, other), 0);
+    const away = Array.from({ length: reach * 4 }, (_, index) => (index + 1) * step);
+    const offsets = [
+      ...[...down, -step, -2 * step, -3 * step, -height],
+      ...away.flatMap((distance) => [card.height + distance, -height - distance]),
+    ];
+    const boxes = offsets.map((offset) => ({ x, y: card.y + offset, width, height }));
+    const covered = (box: Box) => [...taken, ...placed.values()].reduce((sum, other) => sum + sharedArea(box, other), 0);
     placed.set(title, boxes.find((box) => covered(box) === 0) ?? boxes.reduce((a, b) => (covered(b) < covered(a) ? b : a)));
   }
   return titles.map((title) => placed.get(title)!);
+}
+
+/** Whether any two of the boxes cover each other. */
+export function collide(boxes: Box[]): boolean {
+  return boxes.some((box, index) => boxes.slice(index + 1).some((other) => sharedArea(box, other) > 0));
 }
 
 function sharedArea(a: Box, b: Box): number {

@@ -7,6 +7,7 @@ import { flowFrame } from './framing.js';
 import { drawMap, type GraphMap, onMap } from './map.js';
 import { panelContent } from './panel.js';
 import { View } from './view.js';
+import { stepsAfter } from './walk.js';
 
 const data: ViewerData = JSON.parse(document.getElementById('graph')!.textContent!);
 const { flows, edges } = onMap(data);
@@ -58,6 +59,8 @@ let view: View;
 // The address is the only source of the selection. A click on a card leaves the map where it is.
 let keepPosition = false;
 let selected: string | undefined;
+/** How many times "Back" can return to another node. */
+let steps = 0;
 /** Gets the focus back when the panel it has opened is closed. */
 let clickedChip: HTMLButtonElement | undefined;
 
@@ -75,6 +78,9 @@ function show(): void {
   const id = wanted === undefined ? undefined : decode(wanted);
   const node = data.nodes.find((candidate) => candidate.id === id || candidate.aliases.includes(id!));
 
+  // Only an address that is new in the history has no state yet.
+  if (history.state === null) history.replaceState({ steps: stepsAfter(steps, selected, node?.id) }, '');
+  steps = history.state.steps;
   selected = node?.id;
   map.show(drawnKinds, selected);
   notice.hidden = id === undefined || node !== undefined;
@@ -89,7 +95,11 @@ function show(): void {
   }
 
   panel.replaceChildren(
-    ...panelContent(data, node, { close: () => closePanel(), follow: (target) => select(target, false) }),
+    ...panelContent(data, node, {
+      close: () => closePanel(),
+      follow: (target) => select(target, false),
+      ...(steps > 0 && { back: () => history.back() }),
+    }),
   );
   panel.scrollTop = 0;
   const card = map.cards.get(node.id);
