@@ -70,6 +70,7 @@ export class View {
   }
 
   private draw(): void {
+    this.map.scaleTo(this.scale);
     this.map.element.style.transform = `translate(${this.x}px, ${this.y}px) scale(${this.scale})`;
   }
 
