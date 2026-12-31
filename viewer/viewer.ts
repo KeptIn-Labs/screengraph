@@ -2,7 +2,7 @@
 import type { ViewerData, ViewerEdge } from '../src/viewer-data.js';
 import { legend } from './badges.js';
 import { h } from './dom.js';
-import type { Box } from './edges.js';
+import { union } from './edges.js';
 import { drawMap, type GraphMap, onMap } from './map.js';
 import { panelContent } from './panel.js';
 import { View } from './view.js';
@@ -103,16 +103,6 @@ function show(): void {
     if (openers.length > 0) view.center(openers.map(({ box }) => box).reduce(union));
   }
   panel.querySelector('h2')!.focus({ preventScroll: true });
-}
-
-function union(a: Box, b: Box): Box {
-  const [x, y] = [Math.min(a.x, b.x), Math.min(a.y, b.y)];
-  return {
-    x,
-    y,
-    width: Math.max(a.x + a.width, b.x + b.width) - x,
-    height: Math.max(a.y + a.height, b.y + b.height) - y,
-  };
 }
 
 /** Moves the map to the start of a flow and as many of its next steps as fit in a readable size. */

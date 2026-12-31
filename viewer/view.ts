@@ -22,12 +22,8 @@ export class View {
   }
 
   fit(): void {
-    const { width, height } = this.map.size;
-    this.scale = this.fitScale();
-    this.x = (this.canvas.clientWidth - width * this.scale) / 2;
-    this.y = (this.canvas.clientHeight - height * this.scale) / 2;
+    this.center(this.map.bounds);
     this.fitted = true;
-    this.draw();
   }
 
   /** Zooms around a point of the canvas, by default its middle. */
@@ -64,7 +60,7 @@ export class View {
   }
 
   private fitScale(): number {
-    return this.scaleOf(this.map.size);
+    return this.scaleOf(this.map.bounds);
   }
 
   /** The largest scale, up to the natural size, in which the whole box fits into the canvas. */

@@ -14,7 +14,7 @@ All code, comments, documentation, commit messages and pull requests are written
 - `viewer/` - browser code of the website that `build` writes, bundled into `dist/viewer/`; it reads the data described in `src/viewer-data.ts`
 - `template/` - starting point of a graph repository, copied by its users; `template/AGENTS.md` is written for the agent of such a repository and sets no rules for this one
 - `assets/` - screenshots of the viewer for `README.md`; take them again when its look changes
-- `test/` - checks of the examples against the schemas, of the built command-line tool and of the template
+- `test/` - checks of the examples against the schemas, of the built command-line tool, of the template and of which edges the viewer draws
 
 A change of the format updates the specification, the schemas, the examples and `template/AGENTS.md` in the same pull request.
 

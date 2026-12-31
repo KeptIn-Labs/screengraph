@@ -11,10 +11,20 @@ export interface Box extends Point {
   height: number;
 }
 
+export function union(a: Box, b: Box): Box {
+  const [x, y] = [Math.min(a.x, b.x), Math.min(a.y, b.y)];
+  return {
+    x,
+    y,
+    width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y,
+  };
+}
+
 /** An edge drawn on the map. */
 export interface EdgeItem {
   edge: ViewerEdge;
-  line: SVGElement;
+  line: SVGGElement;
   label: HTMLElement;
   /** Points of the line where the label may stand, the best one first. Left out when the layout has placed the label. */
   labelSpots?: Point[];
@@ -32,7 +42,7 @@ export function edgeLabel({ on, when }: ViewerEdge): HTMLElement {
 const HEAD_LENGTH = 14;
 
 /** Line and arrow head; `step` is the direction, along one axis, in which the line reaches `end`. */
-function arrow({ kind, status }: ViewerEdge, line: string, end: Point, step: Point): SVGElement {
+function arrow({ kind, status }: ViewerEdge, line: string, end: Point, step: Point): SVGGElement {
   const base = { x: end.x - step.x * HEAD_LENGTH, y: end.y - step.y * HEAD_LENGTH };
   const side = { x: step.y * 6, y: step.x * 6 };
   return svg(
@@ -47,7 +57,7 @@ function arrow({ kind, status }: ViewerEdge, line: string, end: Point, step: Poi
 }
 
 /** Line along the axes with rounded corners. */
-export function routedArrow(edge: ViewerEdge, points: Point[]): SVGElement {
+export function routedArrow(edge: ViewerEdge, points: Point[]): SVGGElement {
   const end = points.at(-1)!;
   const before = points.at(-2)!;
   // Lines run along the axes, but the coordinates have rounding errors.

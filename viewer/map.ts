@@ -2,11 +2,13 @@ import ELK, { type ElkNode } from 'elkjs/lib/elk.bundled.js';
 import type { ViewerData, ViewerEdge, ViewerImage, ViewerNode, ViewerState } from '../src/viewer-data.js';
 import { kindBadge, kindIcon, statusBadge } from './badges.js';
 import { h, svg } from './dom.js';
-import { type Box, curvedEdges, type EdgeItem, edgeLabel, placeLabels, type Point, routedArrow } from './edges.js';
+import { type Box, curvedEdges, type EdgeItem, edgeLabel, placeLabels, type Point, routedArrow, union } from './edges.js';
+import { visibility } from './visibility.js';
 
 export interface GraphMap {
   element: HTMLElement;
-  size: { width: number; height: number };
+  /** Box around everything drawn; curves and their labels can reach out of the layout. */
+  readonly bounds: Box;
   /** Boxes of the flows that have a card, in the order of the graph. */
   flows: Map<string, Box>;
   cards: Map<string, Card & { box: Box }>;
@@ -134,32 +136,39 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
     ...items.map(({ line }) => line),
   );
   flows.at(-1)?.after(lines);
+  let bounds = size;
 
   return {
     element,
-    size,
+    get bounds() {
+      return bounds;
+    },
     flows: new Map(shown.flows.map(({ id }) => [id, boxes.get(`flow:${id}`)!])),
     cards: new Map([...cards].map(([id, item]) => [id, { ...item, box: boxOf(id) }])),
     show(kinds, selected) {
-      const touches = ({ from, to }: ViewerEdge) => from === selected || to === selected;
-      const related = new Set(data.edges.filter(touches).flatMap(({ from, to }) => [from, to]));
+      const { drawn, relatedEdges, relatedNodes } = visibility(data.edges, kinds, selected);
       element.classList.toggle('focused', selected !== undefined);
       for (const [id, item] of cards) {
         item.element.classList.toggle('selected', id === selected);
-        item.element.classList.toggle('related', id === selected || related.has(id));
+        item.element.classList.toggle('related', relatedNodes.has(id));
         for (const [target, chip] of item.chips) chip.classList.toggle('selected', target === selected);
       }
       for (const { edge, line, label } of items) {
-        const visible = touches(edge) || kinds.has(edge.kind);
         for (const part of [line, label]) {
-          part.toggleAttribute('hidden', !visible);
-          part.classList.toggle('related', touches(edge));
+          part.toggleAttribute('hidden', !drawn.has(edge));
+          part.classList.toggle('related', relatedEdges.has(edge));
         }
       }
-      const visible = items.filter(({ line }) => !line.hasAttribute('hidden'));
+      const visible = items.filter(({ edge }) => drawn.has(edge));
       // The edges of the selected node choose the places of their labels first.
-      visible.sort((a, b) => Number(touches(b.edge)) - Number(touches(a.edge)));
+      visible.sort((a, b) => Number(relatedEdges.has(b.edge)) - Number(relatedEdges.has(a.edge)));
       placeLabels(visible, [...cards.keys()].map(boxOf));
+      bounds = visible
+        .flatMap(({ line, label }): Box[] => [
+          line.getBBox(),
+          { x: label.offsetLeft, y: label.offsetTop, width: label.offsetWidth, height: label.offsetHeight },
+        ])
+        .reduce(union, size);
     },
   };
 }
