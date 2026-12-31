@@ -311,17 +311,65 @@ code {
   overflow-wrap: anywhere;
 }
 
-.states {
-  display: flex;
-  gap: 16px;
-  margin-top: 4px;
-}
-
+/* As wide as a phone screenshot, whatever the texts and the image, so that all cards with one have the same width. */
 .state {
   display: flex;
   flex-direction: column;
-  width: min-content;
-  min-width: 185px;
+  align-items: flex-start;
+  width: 187px;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  margin-top: 8px;
+  padding: 0 8px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+/* Title in a fixed size on the screen, for a map drawn too small to read. */
+.far-title {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: 120px;
+  padding: 1px 6px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  transform: scale(var(--title-scale));
+  transform-origin: 0 0;
+  visibility: hidden;
+  cursor: pointer;
+}
+
+.far-title .start {
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.ready .far .far-title {
+  visibility: visible;
+}
+
+/* Too small to read, and not hidden from a screen reader. */
+.far .open > :is(.start, .title, .badges) {
+  opacity: 0;
+}
+
+.selected .far-title {
+  border-color: var(--accent);
 }
 
 .name {
@@ -475,6 +523,19 @@ img {
 
 .edge-label.floating:empty {
   display: none;
+}
+
+/* Keeps its box, which decides how large the map is for "Fit". */
+.far .edge-label:not(.related) {
+  visibility: hidden;
+}
+
+.far .edge-label.related {
+  z-index: 1;
+  background: var(--surface);
+  border-radius: 6px;
+  box-shadow: 0 0 0 4px var(--surface);
+  transform: scale(var(--label-scale));
 }
 
 .on {

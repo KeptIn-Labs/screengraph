@@ -68,7 +68,7 @@ export function legend(edges: ViewerEdge[], drawn: Set<ViewerEdge['kind']>, onch
   const entries = <T extends object>(map: T) => Object.entries(map) as [keyof T, T[keyof T]][];
   return h(
     'details',
-    { className: 'legend', open: innerWidth >= 900 },
+    { className: 'legend' },
     h('summary', {}, 'Legend'),
     h(
       'div',

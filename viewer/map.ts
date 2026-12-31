@@ -3,6 +3,7 @@ import type { ViewerData, ViewerEdge, ViewerImage, ViewerNode, ViewerState } fro
 import { kindBadge, kindIcon, statusBadge } from './badges.js';
 import { h, svg } from './dom.js';
 import { type Box, curvedEdges, type EdgeItem, edgeLabel, placeLabels, type Point, routedArrow, union } from './edges.js';
+import { coverState, READABLE, titleBoxes } from './framing.js';
 import { visibility } from './visibility.js';
 
 export interface GraphMap {
@@ -14,10 +15,17 @@ export interface GraphMap {
   cards: Map<string, Card & { box: Box }>;
   /** Draws the edges of the given kinds, or the surroundings of a selected node above all else. */
   show(kinds: Set<ViewerEdge['kind']>, selected: string | undefined): void;
+  /** Keeps titles legible and hides other labels when the map is drawn in a scale in which they are too small. */
+  scaleTo(scale: number): void;
 }
+
+/** Size of the label of an edge on the screen, compared to its natural size, when the map is drawn too small to read. */
+const FAR_LABEL = 0.8;
 
 interface Card {
   element: HTMLElement;
+  /** Title in a fixed size on the screen, shown instead of the one in the button when that is too small. */
+  farTitle: HTMLElement;
   /** Selects the node of the card. */
   button: HTMLButtonElement;
   /** Buttons that select the external nodes the card leads to, by the id of the node. */
@@ -122,8 +130,13 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
     const label = labels.get(edge)!;
     const { startPoint, bendPoints = [], endPoint } = route.sections![0]!;
     const points = [startPoint, ...bendPoints, endPoint];
-    if (route.labels?.[0]) place(label, route.labels[0]);
-    return { edge, label, line: routedArrow(edge, leadsBack(edge) ? points.reverse() : points) };
+    const { x = 0, y = 0, width = 0, height = 0 } = route.labels?.[0] ?? {};
+    return {
+      edge,
+      label,
+      line: routedArrow(edge, leadsBack(edge) ? points.reverse() : points),
+      labelSpots: [{ x: x + width / 2, y: y + height / 2 }],
+    };
   });
   const others = shown.edges.filter((edge) => !backbone.includes(edge)).map((edge) => ({ edge, label: labels.get(edge)! }));
   const routeEnds = layout.edges!.flatMap(({ sections }) => [sections![0]!.startPoint, sections![0]!.endPoint]);
@@ -137,6 +150,36 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
   );
   flows.at(-1)?.after(lines);
   let bounds = size;
+
+  const cardBoxes = [...cards.keys()].map(boxOf);
+  const titles = [...cards].map(([id, { farTitle }]) => {
+    // A text that wraps leaves its box as wide as it may be, which would keep other titles away.
+    const text = document.createRange();
+    text.selectNodeContents(farTitle);
+    farTitle.style.width = `${Math.ceil(text.getBoundingClientRect().width) + 14}px`;
+    return { farTitle, card: boxOf(id), width: farTitle.offsetWidth, height: farTitle.offsetHeight };
+  });
+  let scale = 1;
+  /** Edges that are drawn, those of the selected node first. */
+  let visible: EdgeItem[] = [];
+  let related: EdgeItem[] = [];
+  const arrange = () => {
+    const far = scale < READABLE;
+    element.classList.toggle('far', far);
+    if (!far) return placeLabels(visible, cardBoxes);
+    element.style.setProperty('--title-scale', `${1 / scale}`);
+    element.style.setProperty('--label-scale', `${FAR_LABEL / scale}`);
+    const sizes = titles.map(({ card, width, height }) => ({ card, width: width / scale, height: height / scale }));
+    const margin = 16 / scale;
+    const sides = { ...bounds, x: bounds.x - margin, width: bounds.width + 2 * margin };
+    const spots = titleBoxes(sizes, sides);
+    spots.forEach(({ x, y }, index) => {
+      const { farTitle, card } = titles[index]!;
+      place(farTitle, { x: x - card.x, y: y - card.y });
+    });
+    // A label close to its edge says more than the part of a small card it covers.
+    placeLabels(related, [], FAR_LABEL / scale, spots);
+  };
 
   return {
     element,
@@ -159,16 +202,23 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
           part.classList.toggle('related', relatedEdges.has(edge));
         }
       }
-      const visible = items.filter(({ edge }) => drawn.has(edge));
       // The edges of the selected node choose the places of their labels first.
-      visible.sort((a, b) => Number(relatedEdges.has(b.edge)) - Number(relatedEdges.has(a.edge)));
-      placeLabels(visible, [...cards.keys()].map(boxOf));
+      related = items.filter(({ edge }) => relatedEdges.has(edge));
+      visible = [...related, ...items.filter(({ edge }) => drawn.has(edge) && !relatedEdges.has(edge))];
+      placeLabels(visible, cardBoxes);
       bounds = visible
         .flatMap(({ line, label }): Box[] => [
           line.getBBox(),
           { x: label.offsetLeft, y: label.offsetTop, width: label.offsetWidth, height: label.offsetHeight },
         ])
         .reduce(union, size);
+      if (scale < READABLE) arrange();
+    },
+    scaleTo(next) {
+      if (next === scale) return;
+      const changes = Math.min(scale, next) < READABLE;
+      scale = next;
+      if (changes) arrange();
     },
   };
 }
@@ -209,20 +259,32 @@ function externalTargets({ nodes, edges }: ViewerData, { id }: ViewerNode): View
 
 function card(node: ViewerNode, isStart: boolean, externals: ViewerNode[]): Card {
   const hasUi = ['screen', 'dialog', 'system'].includes(node.kind);
+  const cover = coverState(node.states);
+  const count = node.states.length;
   const button = h(
     'button',
     { type: 'button', className: 'open' },
     isStart && h('span', { className: 'start' }, 'Start'),
     h('span', { className: 'title' }, node.title),
     h('span', { className: 'badges' }, kindBadge(node.kind), statusBadge(node.status)),
-    (node.states.length > 0 || hasUi) &&
+    (cover || hasUi) &&
       h(
         'span',
-        { className: 'states' },
-        ...node.states.map((state) => h('span', { className: 'state' }, screenshot(state.image, stateName(state)), ...stateLabel(state))),
-        node.states.length === 0 && h('span', { className: 'state' }, screenshot(undefined, '')),
+        { className: 'state' },
+        screenshot(cover?.image, cover ? stateName(cover) : ''),
+        ...(cover ? stateLabel(cover) : []),
+        count > 1 && h('span', { className: 'count' }, `${node.states.indexOf(cover!) + 1} of ${count} states`),
       ),
   );
+  // It may stand next to the button, so it passes its clicks on.
+  const farTitle = h(
+    'span',
+    { className: 'far-title', onclick: () => button.click() },
+    isStart && h('span', { className: 'start' }, 'Start'),
+    node.title,
+  );
+  // The button has the same title for a screen reader.
+  farTitle.setAttribute('aria-hidden', 'true');
   const chips = new Map(
     externals.map(({ id, title }) => [
       id,
@@ -235,7 +297,9 @@ function card(node: ViewerNode, isStart: boolean, externals: ViewerNode[]): Card
       { className: `card ${node.kind} ${node.status}` },
       button,
       chips.size > 0 && h('div', { className: 'chips' }, ...chips.values()),
+      farTitle,
     ),
+    farTitle,
     button,
     chips,
   };
@@ -250,10 +314,10 @@ export function stateLabel(state: ViewerState): HTMLElement[] {
   ];
 }
 
-/** Screenshot 400 px high, or less when it would be too wide. */
+/** Screenshot of the width of a card, at most 400 px high. */
 export function screenshot(image: ViewerImage | undefined, alt: string): HTMLElement {
   if (!image) return h('span', { className: 'placeholder' }, 'No screenshot');
-  const scale = Math.min(400 / image.height, 560 / image.width);
+  const scale = Math.min(400 / image.height, 185 / image.width);
   const [width, height] = [Math.round(image.width * scale), Math.round(image.height * scale)];
   return h('img', { src: image.path, alt, width, height, draggable: false });
 }

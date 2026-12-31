@@ -14,8 +14,8 @@ async function load(name) {
 }
 
 const { visibility } = await load('visibility');
-const { flowFrame } = await load('framing');
-const { detour } = await load('edges');
+const { coverState, flowFrame, titleBoxes } = await load('framing');
+const { detour, placeLabels } = await load('edges');
 
 const edge = (from, to, kind) => ({ from, to, kind, status: 'inferred' });
 const edges = [
@@ -89,6 +89,54 @@ test('the frame of a flow ends before the step that would make it unreadable', (
 
 test('a flow without a start is framed whole', () => {
   assert.deepEqual(frame(undefined, [edge('a', 'b', 'main')], 1000), { box: flow, maxScale: 1 });
+});
+
+test('a card shows the first state that has an image, or else the first one', () => {
+  const [loading, empty, filled] = [{ id: 'loading' }, { id: 'empty', image: {} }, { id: 'filled', image: {} }];
+  assert.equal(coverState([loading, empty, filled]), empty);
+  assert.equal(coverState([loading]), loading);
+  assert.equal(coverState([]), undefined);
+});
+
+test('titles wider than their cards do not cover each other or leave the map', () => {
+  const bounds = { x: 0, y: 0, width: 500, height: 100 };
+  const titles = [0, 200, 400].map((x) => ({ card: box(x), width: 250, height: 40 }));
+  const boxes = titleBoxes(titles, bounds);
+  boxes.forEach((a, index) => {
+    assert.ok(a.x >= 0 && a.x + a.width <= 500);
+    for (const b of boxes.slice(index + 1)) {
+      assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y);
+    }
+  });
+  // A title with enough room stands in the middle of the top of its card.
+  assert.deepEqual(titleBoxes([{ card: box(200), width: 60, height: 40 }], bounds), [{ x: 220, y: 0, width: 60, height: 40 }]);
+});
+
+/** An edge with a label of 40 x 20 px; only its size and position matter for its place. */
+const labelled = (...labelSpots) => ({
+  labelSpots,
+  label: { offsetWidth: 40, offsetHeight: 20, style: {}, hasChildNodes: () => true },
+});
+const placeOf = ({ label }) => [label.style.left, label.style.top];
+
+test('an enlarged label keeps clear of titles and other labels, and returns to its place in the natural size', () => {
+  const [first, second] = [labelled({ x: 100, y: 50 }), labelled({ x: 300, y: 50 })];
+  const title = { x: 60, y: 30, width: 80, height: 40 };
+  // Twice as large, the first label is moved up by its height, above the title.
+  placeLabels([first, second], [], 2, [title]);
+  assert.deepEqual([first, second].map(placeOf), [['80px', '0px'], ['280px', '40px']]);
+  placeLabels([first, second], []);
+  assert.deepEqual([first, second].map(placeOf), [['80px', '40px'], ['280px', '40px']]);
+
+  const [below, above] = [labelled({ x: 100, y: 50 }), labelled({ x: 100, y: 50 })];
+  placeLabels([below, above], [], 2);
+  assert.deepEqual([below, above].map(placeOf), [['80px', '40px'], ['80px', '0px']]);
+});
+
+test('a label with more places takes the one that covers no card and no label with a single place', () => {
+  const [free, fixed] = [labelled({ x: 100, y: 50 }, { x: 200, y: 50 }, { x: 300, y: 50 }), labelled({ x: 100, y: 50 })];
+  placeLabels([free, fixed], [{ x: 190, y: 0, width: 20, height: 100 }]);
+  assert.deepEqual([free, fixed].map(placeOf), [['280px', '40px'], ['80px', '40px']]);
 });
 
 test('a side path goes around the cards between its ends, each in its own lane', () => {

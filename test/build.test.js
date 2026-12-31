@@ -52,7 +52,7 @@ test('build --strict accepts examples/parcel', () => {
   assert.deepEqual(lines, ['build: OK (8 nodes, 15 edges) -> dist/index.html']);
   assert.equal(status, 0);
   assert.deepEqual(readdirSync(join(cwd, 'dist')).sort(), ['images', 'index.html', 'viewer.css', 'viewer.js']);
-  assert.equal(readdirSync(join(cwd, 'dist/images')).length, 9);
+  assert.equal(readdirSync(join(cwd, 'dist/images')).length, 14);
 
   const data = dataOf(join(cwd, 'dist'));
   assert.equal(data.app, 'Parcel');
