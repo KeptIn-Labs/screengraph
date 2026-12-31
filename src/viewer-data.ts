@@ -3,7 +3,7 @@ export interface ViewerData {
   app: string;
   platforms: { id: string; title: string; commit?: string }[];
   /** Flows that have at least one node. */
-  flows: { id: string; title: string }[];
+  flows: { id: string; title: string; start?: string }[];
   nodes: ViewerNode[];
   edges: ViewerEdge[];
 }

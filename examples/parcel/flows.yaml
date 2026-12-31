@@ -16,6 +16,8 @@ flows:
   onboarding:
     title: Onboarding
     description: From the first launch to the list of parcels.
+    start: session-check
   tracking:
     title: Tracking
     description: Following and managing parcels.
+    start: parcel-list

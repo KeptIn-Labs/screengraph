@@ -47,6 +47,7 @@ const invalid = [
   ['id-mismatch', 'validate', 'nodes/start.md:2 error id-mismatch id: '],
   ['duplicate-id', 'validate', 'nodes/welcome.md:7 error duplicate-id aliases[0]: '],
   ['unsupported-schema', 'validate', 'flows.yaml:1 error unsupported-schema schema: '],
+  ['invalid-start', 'validate', 'flows.yaml:8 error invalid-start flows.main.start: '],
   ['dangling-exit', 'lint', 'nodes/start.md:7 error dangling-exit exits[0].to: '],
   ['alias-in-exit', 'lint', 'nodes/start.md:7 error alias-in-exit exits[0].to: '],
   ['unknown-flow', 'lint', 'nodes/start.md:5 error unknown-flow flow: '],
@@ -57,6 +58,8 @@ const invalid = [
   ['state-without-image', 'lint', 'nodes/welcome.md warning state-without-image states[0].image: '],
   ['node-without-state', 'lint', 'nodes/welcome.md warning node-without-state states: '],
   ['unreferenced-image', 'lint', `images/${SHA}.webp warning unreferenced-image -: `],
+  ['flow-without-start', 'lint', 'flows.yaml warning flow-without-start flows.main.start: '],
+  ['exit-from-external', 'lint', 'nodes/website.md:6 warning exit-from-external exits: '],
 ];
 
 for (const [name, command, start] of invalid) {
@@ -139,6 +142,7 @@ test('invalid-value names the allowed values', () => {
 
 test('dangling-exit offers a new node and the closest id', () => {
   const dir = graph({
+    'flows.yaml': `${FLOWS}    start: welcome\n`,
     'nodes/sign-in.md': node('sign-in'),
     'nodes/welcome.md': node('welcome', 'status: verified\nowner: team\nvisibility: public\naliases:\n  - intro\nexits:\n  - to: sign-up\n'),
   });
@@ -220,6 +224,32 @@ test('two nodes with the same id are reported on the file that does not match', 
   );
 });
 
+test('a flow cannot start at a node of another flow', () => {
+  const dir = graph({
+    'flows.yaml': `${FLOWS}    start: b\n  account:\n    title: Account\n`,
+    'nodes/a.md': node('a'),
+    'nodes/b.md': node('b').replace('flow: main', 'flow: account'),
+  });
+  const { status, lines } = run(['validate', '--dir', dir]);
+  assert.match(lines[0], /^flows\.yaml:8 error invalid-start flows\.main\.start: the node "b" belongs to the flow "account"\. Fix: /);
+  assert.equal(lines.length, 2);
+  assert.equal(status, 1);
+});
+
+test('a graph written for 0.1.0 has no errors, only warnings of lint', () => {
+  const dir = graph({
+    'nodes/a.md': node('a', 'exits:\n  - to: website\n'),
+    'nodes/website.md': node('website', 'exits:\n  - to: a\n    kind: back\n', 'external'),
+  });
+  assert.deepEqual(run(['validate', '--dir', dir]).lines, ['validate: OK (2 nodes, 1 flow)']);
+  const { status, lines } = run(['lint', '--dir', dir]);
+  assert.deepEqual(
+    lines.map((line) => line.split(': ')[0]),
+    ['flows.yaml warning flow-without-start flows.main.start', 'nodes/website.md:6 warning exit-from-external exits', 'lint'],
+  );
+  assert.equal(status, 0);
+});
+
 test('lint is skipped when validate finds errors', () => {
   const { status, lines } = run(['lint', '--dir', 'examples/invalid/invalid-value']);
   assert.match(lines[0], / error invalid-value kind: /);
@@ -229,6 +259,7 @@ test('lint is skipped when validate finds errors', () => {
 
 test('lint counts errors and warnings separately and names the ways out', () => {
   const dir = graph({
+    'flows.yaml': `${FLOWS}    start: welcome\n`,
     'nodes/start.md': node(
       'start',
       'source:\n  - file: a.kt\n    platform: android\nexits:\n  - to: home\n    when: premium-user\n  - to: constructor\n    when: On a bad day\n',
@@ -335,6 +366,7 @@ test('an image that is a Git LFS pointer gives the same result as the image', ()
   const wrong = `images/${'0'.repeat(64)}.webp`;
   const lint = (image, data) =>
     run(['lint', '--dir', graph({
+      'flows.yaml': `${FLOWS}    start: a\n`,
       'nodes/a.md': node('a', `states:\n  - id: default\n    image: ${image}\n`, 'screen'),
       [image]: data,
     })]);

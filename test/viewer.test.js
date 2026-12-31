@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+
+async function load(name) {
+  const { outputFiles } = await build({
+    entryPoints: [fileURLToPath(new URL(`../viewer/${name}.ts`, import.meta.url))],
+    bundle: true,
+    format: 'esm',
+    write: false,
+  });
+  return import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
+}
+
+const { visibility } = await load('visibility');
+const { flowFrame } = await load('framing');
+const { detour } = await load('edges');
+
+const edge = (from, to, kind) => ({ from, to, kind, status: 'inferred' });
+const edges = [
+  edge('welcome', 'sign-in', 'main'),
+  edge('sign-in', 'list', 'main'),
+  edge('welcome', 'list', 'skip'),
+  edge('sign-in', 'welcome', 'back'),
+  edge('list', 'sign-in', 'error'),
+  edge('list', 'website', 'main'),
+];
+
+/** The result with each edge written as `from>to`. */
+function show(kinds, selected) {
+  const { drawn, relatedEdges, relatedNodes } = visibility(edges, new Set(kinds), selected);
+  const names = (set) => [...set].map(({ from, to }) => `${from}>${to}`).sort();
+  return { drawn: names(drawn), relatedEdges: names(relatedEdges), relatedNodes: [...relatedNodes].sort() };
+}
+
+test('without a selected node only the edges of the enabled kinds are drawn', () => {
+  assert.deepEqual(show(['main']), {
+    drawn: ['list>website', 'sign-in>list', 'welcome>sign-in'],
+    relatedEdges: [],
+    relatedNodes: [],
+  });
+  assert.deepEqual(show(['skip', 'error']).drawn, ['list>sign-in', 'welcome>list']);
+  assert.deepEqual(show([]).drawn, []);
+});
+
+test('a selected node adds all its edges to those of the enabled kinds', () => {
+  assert.deepEqual(show(['main'], 'welcome'), {
+    drawn: ['list>website', 'sign-in>list', 'sign-in>welcome', 'welcome>list', 'welcome>sign-in'],
+    relatedEdges: ['sign-in>welcome', 'welcome>list', 'welcome>sign-in'],
+    relatedNodes: ['list', 'sign-in', 'welcome'],
+  });
+  assert.deepEqual(show([], 'welcome').drawn, ['sign-in>welcome', 'welcome>list', 'welcome>sign-in']);
+});
+
+test('a selected external node is related only to the nodes that lead to it', () => {
+  const { relatedEdges, relatedNodes } = show(['main'], 'website');
+  assert.deepEqual(relatedEdges, ['list>website']);
+  assert.deepEqual(relatedNodes, ['list', 'website']);
+});
+
+test('the enabled kinds decide again after a node was selected', () => {
+  const kinds = new Set(['main', 'back']);
+  const before = visibility(edges, kinds, undefined);
+  visibility(edges, kinds, 'welcome');
+  assert.deepEqual(visibility(edges, kinds, undefined), before);
+});
+
+const box = (x, y = 0) => ({ x, y, width: 100, height: 100 });
+const flow = { x: -40, y: -80, width: 900, height: 220 };
+const cards = new Map(['a', 'b', 'c', 'd'].map((id, index) => [id, { box: box(index * 200) }]));
+
+/** The frame in a canvas in which a box of the given width still has its natural size. */
+const frame = (start, edges, width) => flowFrame(start, flow, cards, edges, (item) => Math.min(1, width / item.width));
+
+test('a flow is framed from its start along main edges, also when they form a cycle', () => {
+  const cycle = [edge('a', 'b', 'main'), edge('b', 'a', 'main'), edge('b', 'c', 'main'), edge('b', 'd', 'skip')];
+  assert.deepEqual(frame('a', cycle, 1000), { box: { x: 0, y: 0, width: 500, height: 100 }, maxScale: 1 });
+});
+
+test('the frame of a flow ends before the step that would make it unreadable', () => {
+  const chain = [edge('a', 'b', 'main'), edge('b', 'c', 'main'), edge('c', 'd', 'main')];
+  // All three steps fit at the scale 0.7, the fourth one does not.
+  assert.deepEqual(frame('a', chain, 350).box, { x: 0, y: 0, width: 500, height: 100 });
+  assert.deepEqual(frame('a', chain, 349).box, { x: 0, y: 0, width: 300, height: 100 });
+  // The start alone is drawn smaller, so that a part of the next step is seen.
+  assert.deepEqual(frame('a', chain, 150), { box: box(0), maxScale: 0.7 });
+});
+
+test('a flow without a start is framed whole', () => {
+  assert.deepEqual(frame(undefined, [edge('a', 'b', 'main')], 1000), { box: flow, maxScale: 1 });
+});
+
+test('a side path goes around the cards between its ends, each in its own lane', () => {
+  const row = [box(0), box(200), box(400)];
+  const lanes = [];
+  const forward = detour({ x: 100, y: 75 }, { x: 400, y: 75 }, 1, row, lanes);
+  const backward = detour({ x: 400, y: 75 }, { x: 100, y: 75 }, -1, row, lanes);
+  for (const points of [forward, backward]) {
+    points.slice(1).forEach((point, index) => {
+      const before = points[index];
+      assert.ok(point.x === before.x || point.y === before.y);
+      const [left, right] = [Math.min(point.x, before.x), Math.max(point.x, before.x)];
+      const [top, bottom] = [Math.min(point.y, before.y), Math.max(point.y, before.y)];
+      for (const card of row) {
+        assert.ok(right <= card.x || left >= card.x + 100 || bottom <= card.y || top >= card.y + 100);
+      }
+    });
+  }
+  assert.notEqual(forward[2].y, backward[2].y);
+});

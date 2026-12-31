@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { type AnySchemaObject, Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
 import { closest, editDistance, fieldName, type FieldPath, type Finding } from './findings.js';
-import type { Graph, GraphFile, NodeHeader } from './graph.js';
+import type { Flows, Graph, GraphFile, NodeHeader } from './graph.js';
 
 const ajv = new Ajv2020({ allErrors: true, verbose: true });
 const compile = (name: string) =>
@@ -10,11 +10,14 @@ const compile = (name: string) =>
 const matchesFlowsSchema = compile('flows.schema.json');
 const matchesNodeSchema = compile('node.schema.json');
 
-/** Checks each file on its own and that ids are unique. */
+/** Checks each file on its own, that ids are unique and that flows start at a node of their own. */
 export function validate(graph: Graph): Finding[] {
+  const flowsFindings = graph.flows ? schemaFindings(graph.flows, matchesFlowsSchema) : [];
   return [
     ...graph.unreadable,
-    ...(graph.flows ? schemaFindings(graph.flows, matchesFlowsSchema) : []),
+    ...flowsFindings,
+    // The shape of the flows is known only when the file conforms to its schema.
+    ...(graph.flows && flowsFindings.length === 0 ? invalidStarts(graph, graph.flows) : []),
     ...graph.nodes.flatMap((node) => {
       const findings = schemaFindings(node, matchesNodeSchema);
       const hasId = typeof node.data.id === 'string' && !findings.some(({ field }) => field === 'id');
@@ -214,6 +217,28 @@ function duplicateStates(node: GraphFile<NodeHeader>): Finding[] {
         fix: 'give each state of the node its own id',
       }),
     ];
+  });
+}
+
+function invalidStarts({ nodes, unreadable }: Graph, file: GraphFile<Flows>): Finding[] {
+  return Object.entries(file.data.flows).flatMap(([flow, { start }]) => {
+    // A node file that cannot be read is reported itself.
+    if (start === undefined || unreadable.some(({ file: path }) => path === `nodes/${start}.md`)) return [];
+    const add = (problem: string, fix: string) => [
+      finding(file, ['flows', flow, 'start'], { code: 'invalid-start', problem, fix }),
+    ];
+    const node = nodes.find(({ data }) => data.id === start);
+    if (!node) {
+      const nearest = closest(start, nodes.map(({ data }) => data.id).filter((id) => typeof id === 'string'));
+      const existing = `change start to the id of a node in the flow "${flow}"`;
+      return add(`no node with id "${start}"`, nearest === undefined ? existing : `${existing} (closest id: ${nearest})`);
+    }
+    // A missing flow is reported on the node.
+    if (node.data.flow === undefined || node.data.flow === flow) return [];
+    return add(
+      `the node "${start}" belongs to the flow "${node.data.flow}"`,
+      `change start to the id of a node in the flow "${flow}"`,
+    );
   });
 }
 

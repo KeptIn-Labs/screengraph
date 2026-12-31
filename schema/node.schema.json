@@ -163,7 +163,7 @@
       }
     },
     "exits": {
-      "description": "Edges that leave the node.",
+      "description": "Edges that leave the node. An external node has none: the user returns to the screen they left.",
       "type": "array",
       "items": {
         "description": "One edge.",

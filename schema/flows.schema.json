@@ -67,6 +67,10 @@
           "description": {
             "description": "What the flow is for.",
             "$ref": "#/$defs/text"
+          },
+          "start": {
+            "description": "Id of the node where the flow begins. The node belongs to this flow.",
+            "$ref": "#/$defs/id"
           }
         }
       }

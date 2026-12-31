@@ -42,6 +42,9 @@ const graphLevel = [
   'state-without-image',
   'node-without-state',
   'unreferenced-image',
+  'invalid-start',
+  'flow-without-start',
+  'exit-from-external',
 ];
 
 function parseHeader(text) {
