@@ -387,7 +387,8 @@ code {
   z-index: 2;
   max-width: 260px;
   padding: 2px 12px;
-  font-size: 22px;
+  /* Measured once, so it must not depend on the width of the window. */
+  font-size: 20px;
   line-height: 1.25;
   text-align: center;
   background: var(--surface);
@@ -812,9 +813,5 @@ figcaption {
   /* Leaves room for the first exit below it. */
   .panel img {
     max-height: 340px;
-  }
-
-  .crowded .flow h2 {
-    font-size: 17px;
   }
 }
