@@ -149,10 +149,10 @@ test('an edge that leads to no node is left out', () => {
   assert.deepEqual(dataOf(join(cwd, 'dist')).edges, [{ from: 'a', to: 'b', kind: 'main', status: 'inferred' }]);
 });
 
-test('exits of an external node are left out without a finding', () => {
+test('exits of an external node are left out without a finding, wherever they lead', () => {
   const dir = graph({
-    'nodes/a.md': node('a', 'exits:\n  - to: website\n').replace('screen', 'gate'),
-    'nodes/website.md': node('website', 'exits:\n  - to: a\n').replace('screen', 'external'),
+    'nodes/a.md': node('a', 'aliases:\n  - old\nexits:\n  - to: website\n').replace('screen', 'gate'),
+    'nodes/website.md': node('website', 'exits:\n  - to: a\n  - to: old\n  - to: nowhere\n').replace('screen', 'external'),
   });
   const { cwd, lines } = build(dir, '--strict');
   assert.equal(lines.length, 1);

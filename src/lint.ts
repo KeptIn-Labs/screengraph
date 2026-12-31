@@ -103,6 +103,8 @@ export function lint(graph: Graph): Finding[] {
         'an external node has no exits; the user returns to the screen they left',
         'remove exits from the node',
       );
+      // They are to be removed, so it does not matter where they lead.
+      return;
     }
     data.exits?.forEach(({ to, when }, index) => {
       const path = ['exits', index, 'to'];
