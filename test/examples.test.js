@@ -77,10 +77,10 @@ test('examples/parcel conforms to the schemas', () => {
 
 test('language is a well-formed BCP 47 tag', () => {
   const accepts = (language) => validateFlows({ schema: 1, app: 'Test', language, platforms: { ios: {} }, flows: { main: { title: 'Main' } } });
-  for (const tag of ['cs', 'EN-us', 'es-419', 'zh-Hant-TW', 'zh-cmn-Hans', 'sl-rozaj-1994', 'de-DE-u-co-phonebk', 'en-x-internal']) {
+  for (const tag of ['cs', 'EN-us', 'es-419', 'zh-Hant-TW', 'zh-cmn-Hans', 'sl-rozaj-1994', 'de-DE-u-co-phonebk', 'en-x-internal', 'x-internal', 'i-klingon', 'sgn-BE-FR']) {
     assert.ok(accepts(tag), tag);
   }
-  for (const tag of ['', 'c', 'cs_CZ', 'cs-', 'cs CZ', 'cs-CZ-CZ', 'cs-u', 'čeština']) assert.ok(!accepts(tag), tag);
+  for (const tag of ['', 'c', 'cs_CZ', 'cs-', 'cs CZ', 'cs-CZ-CZ', 'cs-u', 'x', 'i-unknown', 'čeština']) assert.ok(!accepts(tag), tag);
 });
 
 test('every invalid example is covered', () => {

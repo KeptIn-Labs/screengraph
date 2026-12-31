@@ -146,7 +146,7 @@ test('the viewer uses the language of the graph when it has labels in it, and En
     assert.equal(dataOf(join(cwd, 'dist')).language, page);
     return page;
   };
-  assert.deepEqual(['', 'language: cs\n', 'language: CS-cz\n', 'language: de\n'].map(languageOf), ['en', 'cs', 'cs', 'en']);
+  assert.deepEqual(['', 'language: cs\n', 'language: CS-cz\n', 'language: x-internal\n'].map(languageOf), ['en', 'cs', 'cs', 'en']);
 });
 
 test('an edge that leads to no node is left out', () => {
