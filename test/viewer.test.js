@@ -14,8 +14,9 @@ async function load(name) {
 }
 
 const { visibility } = await load('visibility');
-const { coverState, flowFrame, titleBoxes } = await load('framing');
+const { collide, coverState, flowFrame, titleBoxes } = await load('framing');
 const { detour, placeLabels } = await load('edges');
+const { exitsByKind, stepsAfter } = await load('walk');
 
 const edge = (from, to, kind) => ({ from, to, kind, status: 'inferred' });
 const edges = [
@@ -66,6 +67,20 @@ test('the enabled kinds decide again after a node was selected', () => {
   assert.deepEqual(visibility(edges, kinds, undefined), before);
 });
 
+test('exits are grouped in the order main, skip, back, error, also those to an external node', () => {
+  const exits = ['error', 'back', 'main', 'skip'].map((kind) => edge('list', kind, kind));
+  const kindsOf = (id) => exitsByKind([...exits, ...edges], id).map(({ kind, exits }) => [kind, ...exits.map(({ to }) => to)]);
+  assert.deepEqual(kindsOf('list'), [['main', 'main', 'website'], ['skip', 'skip'], ['back', 'back'], ['error', 'error', 'sign-in']]);
+  assert.deepEqual(kindsOf('website'), []);
+});
+
+test('back returns as many steps as nodes were followed since the panel was opened', () => {
+  assert.equal(stepsAfter(0, undefined, 'welcome'), 0);
+  assert.equal(stepsAfter(0, 'welcome', 'sign-in'), 1);
+  assert.equal(stepsAfter(1, 'sign-in', 'list'), 2);
+  assert.equal(stepsAfter(2, 'list', undefined), 0);
+});
+
 const box = (x, y = 0) => ({ x, y, width: 100, height: 100 });
 const flow = { x: -40, y: -80, width: 900, height: 220 };
 const cards = new Map(['a', 'b', 'c', 'd'].map((id, index) => [id, { box: box(index * 200) }]));
@@ -110,6 +125,18 @@ test('titles wider than their cards do not cover each other or leave the map', (
   });
   // A title with enough room stands in the middle of the top of its card.
   assert.deepEqual(titleBoxes([{ card: box(200), width: 60, height: 40 }], bounds), [{ x: 220, y: 0, width: 60, height: 40 }]);
+});
+
+test('titles collide only when the map is too small for them, and titles that may stand further away never do', () => {
+  const bounds = { x: 0, y: 0, width: 1000, height: 100 };
+  // Ten cards in a row, 100 apart; a title may stand in five rows, from above its card to below it.
+  const titles = (width, height) => Array.from({ length: 10 }, (_, index) => ({ card: box(index * 100), width, height }));
+  assert.equal(collide(titleBoxes(titles(90, 30), bounds)), false);
+  assert.equal(collide(titleBoxes(titles(900, 30), bounds)), true);
+
+  const mark = { x: 0, y: 0, width: 1000, height: 50 };
+  const spots = titleBoxes(titles(900, 30), bounds, [mark], 11);
+  assert.equal(collide([mark, ...spots]), false);
 });
 
 /** An edge with a label of 40 x 20 px; only its size and position matter for its place. */

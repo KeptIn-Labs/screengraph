@@ -3,7 +3,7 @@ import type { ViewerData, ViewerEdge, ViewerImage, ViewerNode, ViewerState } fro
 import { kindBadge, kindIcon, statusBadge } from './badges.js';
 import { h, svg } from './dom.js';
 import { type Box, curvedEdges, type EdgeItem, edgeLabel, placeLabels, type Point, routedArrow, union } from './edges.js';
-import { coverState, READABLE, titleBoxes } from './framing.js';
+import { collide, coverState, READABLE, titleBoxes } from './framing.js';
 import { visibility } from './visibility.js';
 
 export interface GraphMap {
@@ -15,7 +15,10 @@ export interface GraphMap {
   cards: Map<string, Card & { box: Box }>;
   /** Draws the edges of the given kinds, or the surroundings of a selected node above all else. */
   show(kinds: Set<ViewerEdge['kind']>, selected: string | undefined): void;
-  /** Keeps titles legible and hides other labels when the map is drawn in a scale in which they are too small. */
+  /**
+   * Keeps titles legible and hides other labels when the map is drawn in a scale in which they are too small. Titles of
+   * flows replace those of nodes when these would cover each other.
+   */
   scaleTo(scale: number): void;
 }
 
@@ -157,8 +160,18 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
     const text = document.createRange();
     text.selectNodeContents(farTitle);
     farTitle.style.width = `${Math.ceil(text.getBoundingClientRect().width) + 14}px`;
-    return { farTitle, card: boxOf(id), width: farTitle.offsetWidth, height: farTitle.offsetHeight };
+    return { item: farTitle, card: boxOf(id), ...measured(farTitle) };
   });
+  // Where the titles of nodes have no room, these stand in their place; they have other sizes then.
+  element.classList.add('crowded');
+  const startMarks = titles
+    .filter(({ item }) => item.querySelector('.start'))
+    .map(({ item, card }) => ({ item, card, ...measured(item) }));
+  const flowTitles = shown.flows.map(({ id }, index) => {
+    const item = flows[index]!.querySelector('h2')!;
+    return { item, card: boxes.get(`flow:${id}`)!, ...measured(item) };
+  });
+  element.classList.remove('crowded');
   let scale = 1;
   /** Edges that are drawn, those of the selected node first. */
   let visible: EdgeItem[] = [];
@@ -166,16 +179,31 @@ export async function drawMap(data: ViewerData, parent: HTMLElement): Promise<Gr
   const arrange = () => {
     const far = scale < READABLE;
     element.classList.toggle('far', far);
-    if (!far) return placeLabels(visible, cardBoxes);
+    if (!far) {
+      element.classList.remove('crowded');
+      return placeLabels(visible, cardBoxes);
+    }
     element.style.setProperty('--title-scale', `${1 / scale}`);
     element.style.setProperty('--label-scale', `${FAR_LABEL / scale}`);
-    const sizes = titles.map(({ card, width, height }) => ({ card, width: width / scale, height: height / scale }));
     const margin = 16 / scale;
     const sides = { ...bounds, x: bounds.x - margin, width: bounds.width + 2 * margin };
-    const spots = titleBoxes(sizes, sides);
+    const spotsOf = (texts: typeof titles, taken?: Box[], reach?: number) => {
+      const sizes = texts.map(({ card, width, height }) => ({ card, width: width / scale, height: height / scale }));
+      return titleBoxes(sizes, sides, taken, reach);
+    };
+    let texts = titles;
+    let spots = spotsOf(titles);
+    const crowded = collide(spots);
+    element.classList.toggle('crowded', crowded);
+    if (crowded) {
+      const starts = spotsOf(startMarks);
+      texts = [...startMarks, ...flowTitles];
+      // On a narrow screen the flows are smaller than their titles, which are never left out: each finds a free place.
+      spots = [...starts, ...spotsOf(flowTitles, starts, texts.length)];
+    }
     spots.forEach(({ x, y }, index) => {
-      const { farTitle, card } = titles[index]!;
-      place(farTitle, { x: x - card.x, y: y - card.y });
+      const { item, card } = texts[index]!;
+      place(item, { x: x - card.x, y: y - card.y });
     });
     // A label close to its edge says more than the part of a small card it covers.
     placeLabels(related, [], FAR_LABEL / scale, spots);
@@ -281,7 +309,7 @@ function card(node: ViewerNode, isStart: boolean, externals: ViewerNode[]): Card
     'span',
     { className: 'far-title', onclick: () => button.click() },
     isStart && h('span', { className: 'start' }, 'Start'),
-    node.title,
+    h('span', { className: 'text' }, node.title),
   );
   // The button has the same title for a screen reader.
   farTitle.setAttribute('aria-hidden', 'true');

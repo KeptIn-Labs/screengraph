@@ -159,16 +159,27 @@ The output needs no server and makes no network request: open `index.html` from 
 
 - **Main path.** The map opens at the start of the first flow and draws only `main` edges. The switches in the legend, which is closed at first, show and hide each kind of edge; the number next to a kind is how many such edges the map can draw. Nothing moves when you use them.
 - **Cards.** A card shows the first state of its node that has a screenshot, and how many states there are, such as "1 of 6 states". The details of the node list all of them.
-- **Zoomed out.** Titles keep a readable size however small the map is. The labels of edges are hidden until you zoom in or select a node they belong to.
+- **Zoomed out.** Titles keep a readable size. The labels of edges are hidden until you zoom in or select a node they belong to. When the map is so small that titles would cover each other, the titles of the flows and the "Start" marks stand in their place.
 - **One node.** Selecting a node draws all edges to and from it, whatever the switches say, and dims the nodes it is not connected to. Closing the panel or pressing Escape brings the previous view back.
 - **Flows.** The buttons at the top move the map to the start of a flow, which is marked "Start". A flow without `start` is shown whole. **Fit** shows the whole map.
 - **Places outside the app.** An `external` node is not on the map. Each card with an exit to it has a button with its title, which opens its details and the list of screens it is opened from.
 
+#### Step through a flow
+
+Select the card marked "Start", then walk the flow in the panel the way a user walks the app.
+
+![The viewer after one step from Welcome to Sign in, with the exits of Sign in in the panel](assets/viewer-panel.png)
+
+- **Leads to** lists what can be done on the screen, by kind: main, skip, back, error. Each button says what the user does, where it leads and under which condition. "Inferred" marks an exit nobody has seen in the running app yet. Choosing one selects the next node and moves the map to it.
+- **Reached from** lists the ways to the node; choosing one goes to where it comes from.
+- **Back** returns to the node before, step by step, and so does the back button of the browser.
+- **States** switches between the screenshots of the node. The exits stay the same for every state.
+
+With a keyboard, Tab reaches the buttons, Enter chooses one and Escape closes the panel. On a phone the panel covers the map, which is at the selected node when you close it.
+
 #### Link to a node
 
 Selecting a node puts it in the address. `index.html#node=<id>` opens the map with that node selected, or the details of an external one; an alias works in place of the id.
-
-![The viewer with the detail panel of a node open](assets/viewer-panel.png)
 
 ### Impact of a change
 

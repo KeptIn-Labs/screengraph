@@ -16,11 +16,12 @@ const statuses: Record<ViewerNode['status'], string> = {
   deprecated: 'no longer in the app',
 };
 
-const edgeKinds: Record<ViewerEdge['kind'], string> = {
+/** Meaning of each kind of edge, in the order in which the exits of a node are listed. */
+export const edgeKinds: Record<ViewerEdge['kind'], string> = {
   main: 'expected way forward',
   skip: 'past an optional step',
-  error: 'after a failure',
   back: 'to an earlier node',
+  error: 'after a failure',
 };
 
 export function kindIcon(kind: ViewerNode['kind']): SVGElement {
